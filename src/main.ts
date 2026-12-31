@@ -114,6 +114,7 @@ const materials = {
 };
 
 const collisionMeshes: THREE.Mesh[] = [];
+const islandGroundRegions: { x: number; z: number; radius: number; coastline: number[] }[] = [];
 
 function addBox(parent: THREE.Object3D, x: number, y: number, z: number, w: number, h: number, d: number, material: THREE.Material) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
@@ -170,6 +171,7 @@ function makeIsland(name: string, x: number, z: number, radius: number) {
     const bayB = Math.pow(Math.max(0, Math.cos(angle - phase - 3.9)), 12) * 0.12;
     return 1 + broad + medium + small - bayA - bayB;
   });
+  islandGroundRegions.push({ x, z, radius, coastline });
   const radiusAt = (i: number, scale: number) => {
     const index = (i + segments) % segments;
     return radius * scale * coastline[index];
@@ -253,7 +255,8 @@ function makeIsland(name: string, x: number, z: number, radius: number) {
 }
 
 function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" | "hills" | "future") {
-  const radius = 112;
+  // Broad landmass leaves a substantial natural buffer around the urban footprint.
+  const radius = 245;
   const island = makeIsland(name, x, z, radius);
   const baseY = 5.75;
 
@@ -382,7 +385,7 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
 }
 
 // The AEGIS estate sits on its own central island.
-const estate = makeIsland("AEGIS ESTATE", 0, 0, 112);
+const estate = makeIsland("AEGIS ESTATE", 0, 0, 210);
 addBox(estate, 0, 5.75, -42, 62, 22, 34, materials.concrete);
 addBox(estate, 0, 27.75, -42, 66, 2, 38, materials.dark);
 addBox(estate, -9, 10, -24, 20, 13, 2, materials.glass);
@@ -585,6 +588,24 @@ scene.updateMatrixWorld(true);
 const solidBounds = collisionMeshes.map((mesh) => new THREE.Box3().setFromObject(mesh));
 const PLAYER_RADIUS = 1.15;
 const PLAYER_HEIGHT = 2.2;
+const WORLD_SCALE = 3;
+const TERRAIN_FLOOR_CLEARANCE = 1.8;
+
+function isOverLand(position: THREE.Vector3): boolean {
+  // Convert the player position back into the unscaled world-group coordinates.
+  const localX = position.x / WORLD_SCALE;
+  const localZ = position.z / WORLD_SCALE;
+  for (const region of islandGroundRegions) {
+    const dx = localX - region.x;
+    const dz = localZ - region.z;
+    const angle = Math.atan2(dz, dx);
+    const wrapped = (angle < 0 ? angle + Math.PI * 2 : angle) / (Math.PI * 2);
+    const index = Math.round(wrapped * region.coastline.length) % region.coastline.length;
+    const coastRadius = region.radius * 0.87 * region.coastline[index];
+    if (dx * dx + dz * dz <= coastRadius * coastRadius) return true;
+  }
+  return false;
+}
 
 function collidesAt(position: THREE.Vector3): boolean {
   const playerMinY = position.y - PLAYER_HEIGHT * 0.72;
@@ -640,7 +661,10 @@ function animate() {
 
   candidate.copy(camera.position);
   candidate.y += velocity.y * dt;
-  candidate.y = Math.max(17.5, Math.min(1800, candidate.y));
+  const terrainFloor = isOverLand(candidate)
+    ? 5.12 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE
+    : 17.5;
+  candidate.y = Math.max(terrainFloor, Math.min(1800, candidate.y));
   if (!collidesAt(candidate)) camera.position.y = candidate.y;
   else velocity.y = 0;
 
@@ -655,4 +679,4 @@ window.addEventListener("resize", () => {
 });
 
 const status = document.querySelector<HTMLElement>("#system-status");
-if (status) status.textContent = "WORLD ONLINE · PROTOTYPE 0.7";
+if (status) status.textContent = "WORLD ONLINE · PROTOTYPE 0.8";

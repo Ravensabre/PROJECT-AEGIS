@@ -43,13 +43,17 @@ const materials = {
   sand: new THREE.MeshStandardMaterial({ color: 0xb7a47a, roughness: 1 }),
   road: new THREE.MeshStandardMaterial({ color: 0x202b35, roughness: 0.9 }),
   roadLine: new THREE.MeshBasicMaterial({ color: 0xe8d99b }),
-  glass: new THREE.MeshStandardMaterial({ color: 0x31566c, metalness: 0.65, roughness: 0.22 }),
-  concrete: new THREE.MeshStandardMaterial({ color: 0x687987, metalness: 0.35, roughness: 0.65 }),
-  dark: new THREE.MeshStandardMaterial({ color: 0x172735, metalness: 0.7, roughness: 0.3 }),
+  glass: new THREE.MeshStandardMaterial({ color: 0x527f98, metalness: 0.42, roughness: 0.2, emissive: 0x102b3b, emissiveIntensity: 0.28 }),
+  concrete: new THREE.MeshStandardMaterial({ color: 0x8799a5, metalness: 0.18, roughness: 0.72 }),
+  dark: new THREE.MeshStandardMaterial({ color: 0x304454, metalness: 0.62, roughness: 0.32 }),
+  window: new THREE.MeshStandardMaterial({ color: 0x9bdcf2, emissive: 0x397b9b, emissiveIntensity: 0.85, metalness: 0.25, roughness: 0.18 }),
+  warmWindow: new THREE.MeshStandardMaterial({ color: 0xffd99a, emissive: 0xb87932, emissiveIntensity: 0.55, roughness: 0.35 }),
   cyan: new THREE.MeshStandardMaterial({ color: 0x25cfff, emissive: 0x087caa, emissiveIntensity: 1.8 }),
   gold: new THREE.MeshStandardMaterial({ color: 0xc99b54, metalness: 0.75, roughness: 0.24 }),
   green: new THREE.MeshStandardMaterial({ color: 0x315c45, roughness: 1 })
 };
+
+const collisionMeshes: THREE.Mesh[] = [];
 
 function addBox(parent: THREE.Object3D, x: number, y: number, z: number, w: number, h: number, d: number, material: THREE.Material) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
@@ -57,6 +61,8 @@ function addBox(parent: THREE.Object3D, x: number, y: number, z: number, w: numb
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   parent.add(mesh);
+  // Tall boxes are solid structures; thin roads, trim, and window panels stay non-collidable.
+  if (h >= 4) collisionMeshes.push(mesh);
   return mesh;
 }
 
@@ -140,7 +146,19 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
       if (style === "harbor") height += 15;
       if (style === "hills") height *= 0.72;
       if (style === "future") height += 45;
-      const building = addBox(island, bx, baseY, bz, width, height, depth, random() > 0.45 ? materials.glass : materials.concrete);
+      addBox(island, bx, baseY, bz, width, height, depth, random() > 0.45 ? materials.glass : materials.concrete);
+
+      // Repeating illuminated window bands make each tower readable from the air.
+      const columns = Math.max(2, Math.floor(width / 3.5));
+      const rows = Math.min(7, Math.max(2, Math.floor(height / 8)));
+      for (let row = 0; row < rows; row++) {
+        for (let col = 0; col < columns; col++) {
+          const wx = bx - width * 0.32 + col * (width * 0.64 / Math.max(1, columns - 1));
+          const wy = baseY + 3.5 + row * Math.max(5, (height - 7) / rows);
+          const windowMaterial = random() > 0.22 ? materials.window : materials.warmWindow;
+          addBox(island, wx, wy, bz - depth / 2 - 0.11, 1.15, 1.8, 0.16, windowMaterial);
+        }
+      }
       if (style === "future" || random() > 0.68) {
         addBox(island, bx, baseY + height, bz, width * 0.55, 2.2, depth * 0.55, materials.cyan);
       }
@@ -159,6 +177,20 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
     const park = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, 0.35, 16), materials.green);
     park.position.set(px, baseY + 0.12, pz);
     island.add(park);
+  }
+
+  // Streetlights along the main avenues.
+  for (let i = -3; i <= 3; i++) {
+    for (const side of [-1, 1]) {
+      const lampX = i * 24 + side * 10;
+      const lampZ = 13 * side;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 7, 8), materials.dark);
+      pole.position.set(lampX, baseY + 3.5, lampZ);
+      island.add(pole);
+      const glow = new THREE.Mesh(new THREE.SphereGeometry(0.8, 10, 8), materials.warmWindow);
+      glow.position.set(lampX, baseY + 7.2, lampZ);
+      island.add(glow);
+    }
   }
 
   if (style === "dense") {
@@ -218,6 +250,12 @@ addBox(estate, -9, 10, -24, 20, 13, 2, materials.glass);
 addBox(estate, 0, 5.75, 16, 58, 0.5, 44, materials.road);
 addBox(estate, 0, 6.1, 16, 44, 0.25, 30, materials.cyan);
 addLabel("PRIVATE LANDING PAD", 0, 38, 16);
+// Estate glazing and a clearly marked hangar entrance.
+for (const x of [-20, -7, 7, 20]) {
+  addBox(estate, x, 11, -59.2, 7, 9, 0.35, materials.window);
+}
+addBox(estate, 0, 5.8, -60, 20, 0.35, 2, materials.gold);
+addBox(estate, 0, 5.8, -23, 14, 0.3, 1.2, materials.warmWindow);
 
 // Underground-inspired build lab entrance and visible workshop block.
 addBox(estate, 47, 5.75, -37, 25, 12, 24, materials.dark);
@@ -254,6 +292,20 @@ for (const x of [-48, 48]) {
   const rotor = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 2, 32), materials.cyan);
   rotor.position.set(x, -8, 0);
   carrier.add(rotor);
+  for (const z of [-13, 13]) {
+    addBox(carrier, x, 3, z, 5, 2, 7, materials.gold);
+  }
+}
+// Flight-deck markings and perimeter lights.
+for (let i = -5; i <= 5; i++) {
+  addBox(carrier, i * 10, 6.1, 18, 0.45, 0.12, 8, materials.roadLine);
+}
+for (const x of [-58, 58]) {
+  for (const z of [-19, 19]) {
+    const deckLight = new THREE.Mesh(new THREE.SphereGeometry(0.9, 10, 8), materials.cyan);
+    deckLight.position.set(x, 6.4, z);
+    carrier.add(deckLight);
+  }
 }
 addLabel("AEGIS COMMAND CARRIER", 0, 174, -155);
 
@@ -316,8 +368,29 @@ document.addEventListener("mousemove", (event) => {
   pitch = THREE.MathUtils.clamp(pitch, -1.35, 1.35);
 });
 
+// Cache world-space bounds after the full world has been assembled.
+scene.updateMatrixWorld(true);
+const solidBounds = collisionMeshes.map((mesh) => new THREE.Box3().setFromObject(mesh));
+const PLAYER_RADIUS = 1.15;
+const PLAYER_HEIGHT = 2.2;
+
+function collidesAt(position: THREE.Vector3): boolean {
+  const playerMinY = position.y - PLAYER_HEIGHT * 0.72;
+  const playerMaxY = position.y + PLAYER_HEIGHT * 0.28;
+  for (const bounds of solidBounds) {
+    if (playerMaxY < bounds.min.y || playerMinY > bounds.max.y) continue;
+    const closestX = THREE.MathUtils.clamp(position.x, bounds.min.x, bounds.max.x);
+    const closestZ = THREE.MathUtils.clamp(position.z, bounds.min.z, bounds.max.z);
+    const dx = position.x - closestX;
+    const dz = position.z - closestZ;
+    if (dx * dx + dz * dz < PLAYER_RADIUS * PLAYER_RADIUS) return true;
+  }
+  return false;
+}
+
 const velocity = new THREE.Vector3();
 const direction = new THREE.Vector3();
+const candidate = new THREE.Vector3();
 const clock = new THREE.Clock();
 function animate() {
   requestAnimationFrame(animate);
@@ -336,8 +409,24 @@ function animate() {
   const move = direction.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
   const speed = keys.has("ControlLeft") ? 3 : keys.has("KeyE") ? 28 : 12;
   velocity.lerp(move.multiplyScalar(speed), 1 - Math.exp(-5 * dt));
-  camera.position.addScaledVector(velocity, dt);
-  camera.position.y = Math.max(5.7, Math.min(420, camera.position.y));
+
+  // Resolve movement per axis so the player can slide along building walls.
+  candidate.copy(camera.position);
+  candidate.x += velocity.x * dt;
+  if (!collidesAt(candidate)) camera.position.x = candidate.x;
+  else velocity.x = 0;
+
+  candidate.copy(camera.position);
+  candidate.z += velocity.z * dt;
+  if (!collidesAt(candidate)) camera.position.z = candidate.z;
+  else velocity.z = 0;
+
+  candidate.copy(camera.position);
+  candidate.y += velocity.y * dt;
+  candidate.y = Math.max(5.7, Math.min(420, candidate.y));
+  if (!collidesAt(candidate)) camera.position.y = candidate.y;
+  else velocity.y = 0;
+
   renderer.render(scene, camera);
 }
 animate();
@@ -349,4 +438,4 @@ window.addEventListener("resize", () => {
 });
 
 const status = document.querySelector<HTMLElement>("#system-status");
-if (status) status.textContent = "WORLD ONLINE · PROTOTYPE 0.2";
+if (status) status.textContent = "WORLD ONLINE · PROTOTYPE 0.3";

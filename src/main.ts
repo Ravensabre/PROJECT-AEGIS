@@ -23,13 +23,13 @@ app.appendChild(renderer.domElement);
 
 scene.add(new THREE.HemisphereLight(0xc9e8ff, 0x344354, 2.1));
 const sun = new THREE.DirectionalLight(0xfff1d6, 3.2);
-sun.position.set(-300, 500, 250);
+sun.position.set(-360, 255, 330);
 sun.castShadow = true;
 sun.shadow.mapSize.set(4096, 4096);
-sun.shadow.camera.left = -720;
-sun.shadow.camera.right = 720;
-sun.shadow.camera.top = 720;
-sun.shadow.camera.bottom = -720;
+sun.shadow.camera.left = -650;
+sun.shadow.camera.right = 650;
+sun.shadow.camera.top = 650;
+sun.shadow.camera.bottom = -650;
 sun.shadow.camera.near = 1;
 sun.shadow.camera.far = 1500;
 sun.shadow.bias = -0.00015;
@@ -112,6 +112,7 @@ function makeIsland(name: string, x: number, z: number, radius: number) {
     materials.sand
   );
   base.position.y = -4;
+  base.castShadow = true;
   base.receiveShadow = true;
   island.add(base);
 
@@ -120,6 +121,7 @@ function makeIsland(name: string, x: number, z: number, radius: number) {
     materials.land
   );
   top.position.y = 5.1;
+  top.castShadow = true;
   top.receiveShadow = true;
   island.add(top);
 
@@ -323,35 +325,71 @@ for (const x of [-58, 58]) {
 }
 addLabel("AEGIS COMMAND CARRIER", 0, 174, -155);
 
-// Procedural high-altitude cloud banks, built from shared soft white spheres.
-const cloudMaterial = new THREE.MeshStandardMaterial({
-  color: 0xf1f7fb,
-  roughness: 1,
+// Volumetric-style cloud banks: layered 3D puffs with soft translucent edges
+// and a brighter sun-facing surface. This is a lightweight real-time approximation.
+const cloudMaterial = new THREE.ShaderMaterial({
   transparent: true,
-  opacity: 0.78,
-  depthWrite: false
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  uniforms: {
+    cloudColor: { value: new THREE.Color(0xf7fbff) },
+    sunDirection: { value: new THREE.Vector3(-0.55, 0.72, 0.42).normalize() }
+  },
+  vertexShader: `
+    varying vec3 vNormal;
+    varying vec3 vViewPosition;
+    void main() {
+      vNormal = normalize(normalMatrix * normal);
+      vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+      vViewPosition = -mvPosition.xyz;
+      gl_Position = projectionMatrix * mvPosition;
+    }
+  `,
+  fragmentShader: `
+    uniform vec3 cloudColor;
+    uniform vec3 sunDirection;
+    varying vec3 vNormal;
+    varying vec3 vViewPosition;
+    void main() {
+      vec3 normal = normalize(vNormal);
+      vec3 viewDir = normalize(vViewPosition);
+      float facing = max(dot(normal, viewDir), 0.0);
+      float softEdge = smoothstep(0.015, 0.58, facing);
+      float sunlight = max(dot(normal, normalize(sunDirection)), 0.0);
+      float underside = 0.72 + sunlight * 0.34;
+      vec3 color = cloudColor * underside;
+      gl_FragColor = vec4(color, softEdge * 0.82);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }
+  `
 });
-const cloudGeometry = new THREE.SphereGeometry(1, 12, 8);
+const cloudGeometry = new THREE.SphereGeometry(1, 24, 16);
 const cloudBanks: THREE.Group[] = [];
 let cloudSeed = 80421;
 const cloudRandom = () => {
   cloudSeed = (cloudSeed * 1664525 + 1013904223) >>> 0;
   return cloudSeed / 4294967296;
 };
-for (let i = 0; i < 22; i++) {
+for (let i = 0; i < 24; i++) {
   const bank = new THREE.Group();
-  bank.position.set((cloudRandom() - 0.5) * 1250, 155 + cloudRandom() * 85, (cloudRandom() - 0.5) * 1250);
-  const puffCount = 5 + Math.floor(cloudRandom() * 5);
+  bank.position.set((cloudRandom() - 0.5) * 1250, 165 + cloudRandom() * 105, (cloudRandom() - 0.5) * 1250);
+  const puffCount = 8 + Math.floor(cloudRandom() * 6);
   for (let p = 0; p < puffCount; p++) {
     const puff = new THREE.Mesh(cloudGeometry, cloudMaterial);
-    const size = 10 + cloudRandom() * 17;
-    puff.scale.set(size * 1.65, size * 0.48, size);
-    puff.position.set((cloudRandom() - 0.5) * 34, cloudRandom() * 5, (cloudRandom() - 0.5) * 20);
+    const size = 12 + cloudRandom() * 21;
+    puff.scale.set(size * (1.35 + cloudRandom() * 0.45), size * (0.52 + cloudRandom() * 0.2), size * (0.9 + cloudRandom() * 0.5));
+    puff.position.set((cloudRandom() - 0.5) * 48, cloudRandom() * 9, (cloudRandom() - 0.5) * 30);
     puff.castShadow = false;
     puff.receiveShadow = false;
     bank.add(puff);
   }
-  bank.userData.drift = 1.2 + cloudRandom() * 1.8;
+  // A broad, low layer gives each bank a connected cloud body.
+  const body = new THREE.Mesh(cloudGeometry, cloudMaterial);
+  body.scale.set(35, 10, 24);
+  body.position.y = -1.5;
+  bank.add(body);
+  bank.userData.drift = 1.0 + cloudRandom() * 1.6;
   cloudBanks.push(bank);
   scene.add(bank);
 }
@@ -489,4 +527,4 @@ window.addEventListener("resize", () => {
 });
 
 const status = document.querySelector<HTMLElement>("#system-status");
-if (status) status.textContent = "WORLD ONLINE · PROTOTYPE 0.4";
+if (status) status.textContent = "WORLD ONLINE · PROTOTYPE 0.5";

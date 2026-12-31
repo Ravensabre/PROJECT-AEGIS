@@ -281,18 +281,18 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
       const bx = gx * 24 + (random() - 0.5) * 5;
       const bz = gz * 24 + (random() - 0.5) * 5;
       if (Math.hypot(bx, bz) > 94) continue;
-      const width = 9 + random() * 7;
-      const depth = 9 + random() * 7;
-      let height = 22 + random() * 48;
-      if (style === "dense") height += 35;
-      if (style === "harbor") height += 15;
-      if (style === "hills") height *= 0.72;
-      if (style === "future") height += 45;
+      const width = 15 + random() * 11;
+      const depth = 15 + random() * 11;
+      let height = 52 + random() * 72;
+      if (style === "dense") height += 55;
+      if (style === "harbor") height += 38;
+      if (style === "hills") height *= 0.78;
+      if (style === "future") height += 72;
       addBox(island, bx, baseY, bz, width, height, depth, random() > 0.45 ? materials.glass : materials.concrete);
 
       // Repeating illuminated window bands make each tower readable from the air.
-      const columns = Math.max(2, Math.floor(width / 3.5));
-      const rows = Math.min(7, Math.max(2, Math.floor(height / 8)));
+      const columns = Math.max(2, Math.floor(width / 5));
+      const rows = Math.min(12, Math.max(3, Math.floor(height / 11)));
       for (let row = 0; row < rows; row++) {
         for (let col = 0; col < columns; col++) {
           const wx = bx - width * 0.32 + col * (width * 0.64 / Math.max(1, columns - 1));
@@ -309,6 +309,40 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
         roof.castShadow = false;
       }
     }
+  }
+
+  // Residential suburbs occupy the outer ring of the island, away from the skyline.
+  for (let row = -3; row <= 3; row++) {
+    for (let col = -3; col <= 3; col++) {
+      if (Math.abs(row) < 2 && Math.abs(col) < 2) continue;
+      const hx = col * 43 + (random() - 0.5) * 8;
+      const hz = row * 43 + (random() - 0.5) * 8;
+      if (Math.hypot(hx, hz) < 118 || Math.hypot(hx, hz) > 205) continue;
+      const houseW = 13 + random() * 7;
+      const houseD = 13 + random() * 7;
+      const houseH = 8 + random() * 5;
+      addBox(island, hx, baseY, hz, houseW, houseH, houseD, random() > 0.5 ? materials.concrete : materials.sand);
+      addBox(island, hx, baseY + houseH, hz, houseW * 1.08, 2.2, houseD * 1.08, materials.dark);
+      // Small front porch and driveway.
+      addBox(island, hx, baseY, hz + houseD * 0.62, houseW * 0.7, 0.35, 8, materials.road);
+      // Trees in the residential yards.
+      for (const side of [-1, 1]) {
+        const tx = hx + side * (houseW * 0.8);
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.85, 5, 7), materials.gold);
+        trunk.position.set(tx, baseY + 2.5, hz + 4);
+        island.add(trunk);
+        const crown = new THREE.Mesh(new THREE.SphereGeometry(3.8, 8, 7), materials.green);
+        crown.position.set(tx, baseY + 7, hz + 4);
+        crown.castShadow = true;
+        island.add(crown);
+      }
+    }
+  }
+
+  // Suburban collector streets connect the housing blocks.
+  for (let lane = -2; lane <= 2; lane++) {
+    addBox(island, lane * 43, baseY, 0, 5.5, 0.18, 220, materials.road);
+    addBox(island, 0, baseY, lane * 43, 220, 0.18, 5.5, materials.road);
   }
 
   // Small green spaces and waterfront details.
@@ -337,20 +371,20 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
 
   if (style === "dense") {
     // Signature headquarters tower.
-    addBox(island, 0, baseY, -8, 27, 112, 27, materials.dark);
-    addBox(island, 0, baseY + 112, -8, 18, 18, 18, materials.cyan);
-    addBox(island, 0, baseY + 130, -8, 2, 24, 2, materials.gold);
-    addLabel("AEGIS TOWER", x, 170, z - 8);
+    addBox(island, 0, baseY, -8, 48, 205, 48, materials.dark);
+    addBox(island, 0, baseY + 205, -8, 32, 28, 32, materials.cyan);
+    addBox(island, 0, baseY + 233, -8, 3, 38, 3, materials.gold);
+    addLabel("AEGIS TOWER", x, 330, z - 8);
   }
 
   if (style === "harbor") {
     // Harbor-side landmark towers.
     for (let i = 0; i < 3; i++) {
-      const h = 100 + i * 28;
-      addBox(island, -45 + i * 42, baseY, -48, 17, h, 17, materials.glass);
-      addBox(island, -45 + i * 42, baseY + h, -48, 17, 2, 17, materials.cyan);
+      const h = 190 + i * 42;
+      addBox(island, -58 + i * 56, baseY, -48, 27, h, 27, materials.glass);
+      addBox(island, -58 + i * 56, baseY + h, -48, 27, 4, 27, materials.cyan);
     }
-    addLabel("VICTORIA HARBOR", x, 175, z - 50);
+    addLabel("VICTORIA HARBOR", x, 330, z - 50);
   }
 
   if (style === "hills") {
@@ -359,17 +393,12 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
       hill.position.set(-75 + i * 37, 15 + i * 2, 72);
       island.add(hill);
     }
-    // Stylized suspension bridge.
-    addBox(island, 0, baseY + 20, 92, 190, 2.5, 5, materials.gold);
-    for (const px of [-68, 68]) {
-      addBox(island, px, baseY, 92, 5, 58, 5, materials.gold);
-    }
-    addLabel("GOLDEN GATE", x, 100, z + 92);
+    // The full Golden Gate-style harbor crossing is built separately at world scale.
   }
 
   if (style === "future") {
-    addBox(island, 0, baseY, 0, 34, 150, 34, materials.dark);
-    addBox(island, 0, baseY + 150, 0, 23, 12, 23, materials.cyan);
+    addBox(island, 0, baseY, 0, 58, 260, 58, materials.dark);
+    addBox(island, 0, baseY + 260, 0, 38, 22, 38, materials.cyan);
     for (let i = 0; i < 4; i++) {
       const ring = new THREE.Mesh(
         new THREE.TorusGeometry(34 + i * 7, 1.1, 8, 64),
@@ -379,7 +408,7 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
       ring.rotation.x = Math.PI / 2;
       island.add(ring);
     }
-    addLabel("NEO CITY", x, 205, z);
+    addLabel("NEO CITY", x, 360, z);
   }
   return island;
 }
@@ -409,47 +438,157 @@ makeCity("HONG KONG", 265, -205, "harbor");
 makeCity("SAN FRANCISCO", -265, 225, "hills");
 makeCity("NEO CITY", 265, 225, "future");
 
-// A long bridge and small islands make the ocean feel less empty.
-const bridge = new THREE.Group();
-bridge.position.set(-132, 0, 12);
-world.add(bridge);
-addBox(bridge, 0, 7, 0, 150, 2, 7, materials.concrete);
-for (const x of [-60, 60]) {
-  addBox(bridge, x, 7, 0, 3, 38, 3, materials.gold);
+// Golden Gate-inspired suspension bridge crosses the harbor directly ahead of the estate.
+const goldenGate = new THREE.Group();
+goldenGate.position.set(0, 0, -120);
+world.add(goldenGate);
+addBox(goldenGate, 0, 8, 0, 760, 3, 22, materials.road);
+addBox(goldenGate, 0, 9.7, 0, 760, 0.35, 1.1, materials.gold);
+for (const x of [-255, 255]) {
+  addBox(goldenGate, x, 8, 0, 13, 112, 14, materials.gold);
+  addBox(goldenGate, x, 120, 0, 20, 5, 18, materials.gold);
+  addBox(goldenGate, x, 8, -5, 4, 112, 4, materials.gold);
+  addBox(goldenGate, x, 8, 5, 4, 112, 4, materials.gold);
 }
-for (let i = -5; i <= 5; i++) {
-  addBox(bridge, i * 13, 9.2, 0, 0.35, 0.35, 7, materials.roadLine);
+const mainCablePoints = [
+  new THREE.Vector3(-380, 120, -7), new THREE.Vector3(-255, 120, -7),
+  new THREE.Vector3(-130, 48, -7), new THREE.Vector3(0, 27, -7),
+  new THREE.Vector3(130, 48, -7), new THREE.Vector3(255, 120, -7),
+  new THREE.Vector3(380, 120, -7)
+];
+const cableCurve = new THREE.CatmullRomCurve3(mainCablePoints);
+const mainCable = new THREE.Mesh(new THREE.TubeGeometry(cableCurve, 100, 1.35, 8, false), materials.gold);
+mainCable.castShadow = true;
+goldenGate.add(mainCable);
+for (const zSide of [-7, 7]) {
+  const sidePoints = mainCablePoints.map(p => new THREE.Vector3(p.x, p.y, zSide));
+  const sideCurve = new THREE.CatmullRomCurve3(sidePoints);
+  goldenGate.add(new THREE.Mesh(new THREE.TubeGeometry(sideCurve, 100, 1.15, 8, false), materials.gold));
 }
-
-// The aerial command carrier hovers above the central sea.
-const carrier = new THREE.Group();
-carrier.position.set(0, 132, -155);
-world.add(carrier);
-addBox(carrier, 0, 0, 0, 125, 12, 48, materials.dark);
-addBox(carrier, 0, 12, -4, 86, 8, 34, materials.concrete);
-addBox(carrier, 0, 20, -4, 46, 5, 22, materials.glass);
-addBox(carrier, 0, 25, -4, 22, 3, 12, materials.cyan);
-for (const x of [-48, 48]) {
-  addBox(carrier, x, -5, 0, 20, 3, 38, materials.concrete);
-  const rotor = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 2, 32), materials.cyan);
-  rotor.position.set(x, -8, 0);
-  carrier.add(rotor);
-  for (const z of [-13, 13]) {
-    addBox(carrier, x, 3, z, 5, 2, 7, materials.gold);
+for (let x = -235; x <= 235; x += 18) {
+  const t = Math.abs(x) / 255;
+  const y = 120 - 93 * Math.sin((1 - t) * Math.PI / 2);
+  for (const z of [-7, 7]) {
+    const hanger = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, Math.max(2, y - 12), 6), materials.gold);
+    hanger.position.set(x, (y + 12) / 2, z);
+    goldenGate.add(hanger);
   }
 }
-// Flight-deck markings and perimeter lights.
-for (let i = -5; i <= 5; i++) {
-  addBox(carrier, i * 10, 6.1, 18, 0.45, 0.12, 8, materials.roadLine);
+for (let x = -360; x <= 360; x += 30) {
+  addBox(goldenGate, x, 11.2, 0, 0.5, 0.2, 22, materials.roadLine);
 }
-for (const x of [-58, 58]) {
-  for (const z of [-19, 19]) {
-    const deckLight = new THREE.Mesh(new THREE.SphereGeometry(0.9, 10, 8), materials.cyan);
-    deckLight.position.set(x, 6.4, z);
+addLabel("GOLDEN GATE BRIDGE", 0, 165, -120);
+
+// Elevated intercity highways link the estate with all four city districts.
+function addHighway(name: string, points: THREE.Vector3[]) {
+  const roadGroup = new THREE.Group();
+  world.add(roadGroup);
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = points[i], b = points[i + 1];
+    const mid = a.clone().add(b).multiplyScalar(0.5);
+    const delta = b.clone().sub(a);
+    const length = delta.length();
+    const segment = addBox(roadGroup, mid.x, mid.y, mid.z, 18, 2.2, length, materials.road);
+    segment.rotation.y = Math.atan2(delta.x, delta.z);
+    const centerLine = addBox(roadGroup, mid.x, mid.y + 1.15, mid.z, 0.6, 0.12, length * 0.94, materials.roadLine);
+    centerLine.rotation.y = Math.atan2(delta.x, delta.z);
+    // Support piers appear only on long water crossings.
+    if (length > 180) {
+      const count = Math.floor(length / 75);
+      for (let p = 1; p < count; p++) {
+        const point = a.clone().lerp(b, p / count);
+        const pier = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.1, 34, 8), materials.concrete);
+        pier.position.set(point.x, -8, point.z);
+        pier.castShadow = true;
+        roadGroup.add(pier);
+      }
+    }
+  }
+  addLabel(name, points[Math.floor(points.length / 2)].x, 30, points[Math.floor(points.length / 2)].z);
+}
+addHighway("AEGIS NORTH EXPRESSWAY", [
+  new THREE.Vector3(0, 8, -35), new THREE.Vector3(0, 8, -120),
+  new THREE.Vector3(-265, 8, -205), new THREE.Vector3(-265, 8, -205)
+]);
+addHighway("EASTERN COAST EXPRESSWAY", [
+  new THREE.Vector3(0, 8, -35), new THREE.Vector3(150, 8, 35),
+  new THREE.Vector3(265, 8, 225)
+]);
+addHighway("WESTERN COAST EXPRESSWAY", [
+  new THREE.Vector3(0, 8, 35), new THREE.Vector3(-150, 8, 100),
+  new THREE.Vector3(-265, 8, 225)
+]);
+addHighway("SOUTHERN SKYWAY", [
+  new THREE.Vector3(-265, 8, 225), new THREE.Vector3(0, 8, 330),
+  new THREE.Vector3(265, 8, 225)
+]);
+
+// Massive AEGIS command carrier: broad flight deck, tapered hull, island bridge and engine pods.
+const carrier = new THREE.Group();
+carrier.position.set(0, 210, -390);
+world.add(carrier);
+const hullShape = new THREE.Shape();
+hullShape.moveTo(-150, -18);
+hullShape.lineTo(-118, -58);
+hullShape.lineTo(112, -58);
+hullShape.lineTo(155, -20);
+hullShape.lineTo(130, 46);
+hullShape.lineTo(-125, 46);
+hullShape.close();
+const hull = new THREE.Mesh(new THREE.ExtrudeGeometry(hullShape, { depth: 24, bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: 5, bevelThickness: 5 }), materials.dark);
+hull.rotation.x = -Math.PI / 2;
+hull.position.y = -22;
+hull.castShadow = true;
+hull.receiveShadow = true;
+carrier.add(hull);
+addBox(carrier, 0, 0, 0, 330, 9, 112, materials.concrete);
+addBox(carrier, 0, 8, 0, 310, 2, 100, materials.dark);
+addBox(carrier, 0, 10, 0, 300, 1.2, 94, materials.road);
+addBox(carrier, 0, 11.2, -2, 260, 0.35, 2, materials.roadLine);
+// Forward flight-deck runway and landing circle.
+addBox(carrier, 0, 11.5, -26, 220, 0.25, 2, materials.roadLine);
+const landingRing = new THREE.Mesh(new THREE.TorusGeometry(25, 1.2, 8, 64), materials.roadLine);
+landingRing.rotation.x = Math.PI / 2;
+landingRing.position.set(0, 12, 23);
+carrier.add(landingRing);
+for (const x of [-145, 145]) {
+  for (const z of [-42, 42]) {
+    const light = new THREE.Mesh(new THREE.SphereGeometry(1.6, 12, 8), materials.cyan);
+    light.position.set(x, 12.5, z);
+    carrier.add(light);
+  }
+}
+// Offset command island with bridge windows, radar mast and antenna.
+addBox(carrier, 72, 12, -10, 62, 23, 48, materials.dark);
+addBox(carrier, 72, 35, -10, 52, 17, 40, materials.glass);
+addBox(carrier, 72, 52, -10, 44, 4, 34, materials.concrete);
+addBox(carrier, 72, 56, -10, 4, 22, 4, materials.gold);
+const radar = new THREE.Mesh(new THREE.CylinderGeometry(12, 12, 1.8, 32), materials.cyan);
+radar.position.set(72, 66, -10);
+carrier.add(radar);
+// Four large enclosed engine nacelles with glowing exhaust rings.
+for (const x of [-125, -65, 65, 125]) {
+  const nacelle = new THREE.Mesh(new THREE.CylinderGeometry(13, 17, 54, 20), materials.dark);
+  nacelle.rotation.x = Math.PI / 2;
+  nacelle.position.set(x, -16, 0);
+  nacelle.castShadow = true;
+  carrier.add(nacelle);
+  const exhaust = new THREE.Mesh(new THREE.TorusGeometry(12, 2.2, 10, 32), materials.cyan);
+  exhaust.position.set(x, -16, 28);
+  carrier.add(exhaust);
+}
+// Deck edge catwalks, lights and parked service structures.
+for (let x = -135; x <= 135; x += 18) {
+  for (const z of [-48, 48]) {
+    const deckLight = new THREE.Mesh(new THREE.SphereGeometry(1.1, 10, 8), materials.cyan);
+    deckLight.position.set(x, 12, z);
     carrier.add(deckLight);
   }
 }
-addLabel("AEGIS COMMAND CARRIER", 0, 174, -155);
+for (const x of [-105, -55, 0, 50]) {
+  addBox(carrier, x, 12, 35, 14, 4, 9, materials.dark);
+}
+addLabel("AEGIS COMMAND CARRIER", 72, 300, -390);
 
 // Volumetric-style cloud banks: layered 3D puffs with soft translucent edges
 // and a brighter sun-facing surface. This is a lightweight real-time approximation.
@@ -645,7 +784,7 @@ function animate() {
   if (keys.has("ShiftLeft") || keys.has("ShiftRight")) direction.y -= 1;
   if (direction.lengthSq() > 0) direction.normalize();
   const move = direction.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
-  const speed = keys.has("ControlLeft") ? 14 : keys.has("KeyE") ? 105 : 42;
+  const speed = keys.has("ControlLeft") ? 18 : keys.has("KeyE") ? 135 : 52;
   velocity.lerp(move.multiplyScalar(speed), 1 - Math.exp(-5 * dt));
 
   // Resolve movement per axis so the player can slide along building walls.
@@ -679,4 +818,4 @@ window.addEventListener("resize", () => {
 });
 
 const status = document.querySelector<HTMLElement>("#system-status");
-if (status) status.textContent = "WORLD ONLINE · PROTOTYPE 0.8";
+if (status) status.textContent = "WORLD ONLINE · PROTOTYPE 0.9";

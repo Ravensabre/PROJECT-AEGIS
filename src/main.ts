@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { Reflector } from "three/addons/objects/Reflector.js";
 import "./style.css";
 
 const app = document.querySelector<HTMLDivElement>("#app");
@@ -24,15 +25,28 @@ scene.add(new THREE.HemisphereLight(0xc9e8ff, 0x344354, 2.1));
 const sun = new THREE.DirectionalLight(0xfff1d6, 3.2);
 sun.position.set(-300, 500, 250);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(4096, 4096);
+sun.shadow.camera.left = -720;
+sun.shadow.camera.right = 720;
+sun.shadow.camera.top = 720;
+sun.shadow.camera.bottom = -720;
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 1500;
+sun.shadow.bias = -0.00015;
+sun.shadow.normalBias = 0.035;
+sun.shadow.radius = 3;
 scene.add(sun);
 
-const ocean = new THREE.Mesh(
-  new THREE.PlaneGeometry(2400, 2400),
-  new THREE.MeshStandardMaterial({ color: 0x174e70, metalness: 0.22, roughness: 0.42 })
-);
+// A real planar reflection gives the ocean a visible mirror-like surface.
+const ocean = new Reflector(new THREE.PlaneGeometry(2400, 2400), {
+  clipBias: 0.003,
+  textureWidth: 1024,
+  textureHeight: 1024,
+  color: 0x315d78
+});
 ocean.rotation.x = -Math.PI / 2;
-ocean.position.y = -4;
+ocean.position.y = -3.96;
+ocean.name = "Reflective Ocean";
 scene.add(ocean);
 
 const world = new THREE.Group();
@@ -309,6 +323,39 @@ for (const x of [-58, 58]) {
 }
 addLabel("AEGIS COMMAND CARRIER", 0, 174, -155);
 
+// Procedural high-altitude cloud banks, built from shared soft white spheres.
+const cloudMaterial = new THREE.MeshStandardMaterial({
+  color: 0xf1f7fb,
+  roughness: 1,
+  transparent: true,
+  opacity: 0.78,
+  depthWrite: false
+});
+const cloudGeometry = new THREE.SphereGeometry(1, 12, 8);
+const cloudBanks: THREE.Group[] = [];
+let cloudSeed = 80421;
+const cloudRandom = () => {
+  cloudSeed = (cloudSeed * 1664525 + 1013904223) >>> 0;
+  return cloudSeed / 4294967296;
+};
+for (let i = 0; i < 22; i++) {
+  const bank = new THREE.Group();
+  bank.position.set((cloudRandom() - 0.5) * 1250, 155 + cloudRandom() * 85, (cloudRandom() - 0.5) * 1250);
+  const puffCount = 5 + Math.floor(cloudRandom() * 5);
+  for (let p = 0; p < puffCount; p++) {
+    const puff = new THREE.Mesh(cloudGeometry, cloudMaterial);
+    const size = 10 + cloudRandom() * 17;
+    puff.scale.set(size * 1.65, size * 0.48, size);
+    puff.position.set((cloudRandom() - 0.5) * 34, cloudRandom() * 5, (cloudRandom() - 0.5) * 20);
+    puff.castShadow = false;
+    puff.receiveShadow = false;
+    bank.add(puff);
+  }
+  bank.userData.drift = 1.2 + cloudRandom() * 1.8;
+  cloudBanks.push(bank);
+  scene.add(bank);
+}
+
 // A distant ring of navigation beacons gives scale and direction.
 for (const [x, z] of [[-520, -360], [520, -360], [-520, 360], [520, 360]] as const) {
   const beacon = new THREE.Group();
@@ -395,6 +442,10 @@ const clock = new THREE.Clock();
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.04);
+  for (const bank of cloudBanks) {
+    bank.position.x += bank.userData.drift * dt;
+    if (bank.position.x > 680) bank.position.x = -680;
+  }
   camera.rotation.order = "YXZ";
   camera.rotation.y = yaw;
   camera.rotation.x = pitch;
@@ -438,4 +489,4 @@ window.addEventListener("resize", () => {
 });
 
 const status = document.querySelector<HTMLElement>("#system-status");
-if (status) status.textContent = "WORLD ONLINE · PROTOTYPE 0.3";
+if (status) status.textContent = "WORLD ONLINE · PROTOTYPE 0.4";

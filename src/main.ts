@@ -153,12 +153,12 @@ const asphaltTexture = makeProceduralSurface("#858b91", 303, 5, 5);
 const concreteTexture = makeProceduralSurface("#c0c8ce", 404, 6, 6);
 
 const materials = {
-  land: new THREE.MeshStandardMaterial({ color: 0x526d62, map: landTexture, roughness: 0.96 }),
-  sand: new THREE.MeshStandardMaterial({ color: 0xb7a47a, map: sandTexture, roughness: 1 }),
-  road: new THREE.MeshStandardMaterial({ color: 0x202b35, map: asphaltTexture, roughness: 0.94 }),
+  land: new THREE.MeshStandardMaterial({ color: 0x526d62, map: landTexture, roughnessMap: landTexture, bumpMap: landTexture, bumpScale: 0.07, roughness: 0.96 }),
+  sand: new THREE.MeshStandardMaterial({ color: 0xb7a47a, map: sandTexture, roughnessMap: sandTexture, bumpMap: sandTexture, bumpScale: 0.12, roughness: 1 }),
+  road: new THREE.MeshStandardMaterial({ color: 0x202b35, map: asphaltTexture, roughnessMap: asphaltTexture, bumpMap: asphaltTexture, bumpScale: 0.035, roughness: 0.94 }),
   roadLine: new THREE.MeshBasicMaterial({ color: 0xe8d99b }),
   glass: new THREE.MeshStandardMaterial({ color: 0x527f98, metalness: 0.42, roughness: 0.2, emissive: 0x102b3b, emissiveIntensity: 0.28 }),
-  concrete: new THREE.MeshStandardMaterial({ color: 0x8799a5, map: concreteTexture, metalness: 0.18, roughness: 0.76 }),
+  concrete: new THREE.MeshStandardMaterial({ color: 0x8799a5, map: concreteTexture, roughnessMap: concreteTexture, bumpMap: concreteTexture, bumpScale: 0.055, metalness: 0.18, roughness: 0.76 }),
   dark: new THREE.MeshStandardMaterial({ color: 0x304454, metalness: 0.62, roughness: 0.32 }),
   window: new THREE.MeshStandardMaterial({ color: 0x9bdcf2, emissive: 0x397b9b, emissiveIntensity: 0.85, metalness: 0.25, roughness: 0.18 }),
   warmWindow: new THREE.MeshStandardMaterial({ color: 0xffd99a, emissive: 0xb87932, emissiveIntensity: 0.55, roughness: 0.35 }),
@@ -329,6 +329,10 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
     return seed / 4294967296;
   };
 
+  const windowDummy = new THREE.Object3D();
+  const coolWindowMatrices: THREE.Matrix4[] = [];
+  const warmWindowMatrices: THREE.Matrix4[] = [];
+
   for (let gx = -3; gx <= 3; gx++) {
     for (let gz = -3; gz <= 3; gz++) {
       if (Math.abs(gx) <= 1 && Math.abs(gz) <= 1) continue;
@@ -351,8 +355,10 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
         for (let col = 0; col < columns; col++) {
           const wx = bx - width * 0.32 + col * (width * 0.64 / Math.max(1, columns - 1));
           const wy = baseY + 3.5 + row * Math.max(5, (height - 7) / rows);
-          const windowMaterial = random() > 0.22 ? materials.window : materials.warmWindow;
-          addBox(island, wx, wy, bz - depth / 2 - 0.11, 1.15, 1.8, 0.16, windowMaterial);
+          windowDummy.position.set(wx, wy + 0.9, bz - depth / 2 - 0.11);
+          windowDummy.scale.set(1.15, 1.8, 0.16);
+          windowDummy.updateMatrix();
+          (random() > 0.22 ? coolWindowMatrices : warmWindowMatrices).push(windowDummy.matrix.clone());
         }
       }
       if (style === "future" || random() > 0.68) {
@@ -363,6 +369,19 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
         roof.castShadow = false;
       }
     }
+  }
+
+  // Batch thousands of repeated window panels into two GPU-instanced meshes per district.
+  const windowGeometry = new THREE.BoxGeometry(1, 1, 1);
+  if (coolWindowMatrices.length) {
+    const coolWindows = new THREE.InstancedMesh(windowGeometry, materials.window, coolWindowMatrices.length);
+    coolWindowMatrices.forEach((matrix, index) => coolWindows.setMatrixAt(index, matrix));
+    coolWindows.castShadow = false; coolWindows.receiveShadow = true; island.add(coolWindows);
+  }
+  if (warmWindowMatrices.length) {
+    const warmWindows = new THREE.InstancedMesh(windowGeometry, materials.warmWindow, warmWindowMatrices.length);
+    warmWindowMatrices.forEach((matrix, index) => warmWindows.setMatrixAt(index, matrix));
+    warmWindows.castShadow = false; warmWindows.receiveShadow = true; island.add(warmWindows);
   }
 
   // Residential suburbs occupy the outer ring of the island, away from the skyline.

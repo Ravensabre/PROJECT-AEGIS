@@ -1,0 +1,47 @@
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Rajdhani:wght@500;600;700&display=swap");
+
+:root {
+  font-family: "IBM Plex Mono", monospace;
+  color: #d9f5ff;
+  background: #080d16;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* { box-sizing: border-box; }
+html, body, #app { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+body { background: #080d16; }
+canvas { display: block; width: 100%; height: 100%; }
+
+.hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  padding: 28px 34px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-shadow: 0 0 12px #27cfff66;
+}
+.hud-top, .hud-bottom { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
+.brand { font: 700 25px "Rajdhani", sans-serif; letter-spacing: .22em; }
+.brand span { color: #38d8ff; }
+.panel { border: 1px solid #4bcdf755; background: #07152288; padding: 10px 14px; min-width: 170px; }
+.label { color: #6fa9bb; font-size: 9px; letter-spacing: .18em; }
+.value { margin-top: 5px; font: 600 16px "Rajdhani", sans-serif; letter-spacing: .12em; }
+.center-mark { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 26px; height: 26px; opacity: .7; }
+.center-mark::before, .center-mark::after { content: ""; position: absolute; background: #55dfff; box-shadow: 0 0 8px #55dfff; }
+.center-mark::before { width: 1px; height: 26px; left: 12px; }
+.center-mark::after { height: 1px; width: 26px; top: 12px; }
+.hint { color: #83aebe; font-size: 10px; letter-spacing: .08em; }
+.bottom-center { position: absolute; bottom: 29px; left: 50%; transform: translateX(-50%); text-align: center; }
+.status { color: #57e5ff; font-size: 10px; letter-spacing: .16em; }
+.locked .click-hint { display: none; }
+
+@media (max-width: 650px) {
+  .hud { padding: 18px; }
+  .brand { font-size: 19px; }
+  .panel { min-width: 0; padding: 8px; }
+  .value { font-size: 12px; }
+  .hint { font-size: 8px; }
+}

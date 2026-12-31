@@ -49,6 +49,52 @@ ocean.position.y = -3.96;
 ocean.name = "Reflective Ocean";
 scene.add(ocean);
 
+// Animated surface shader adds moving wavelets over the planar reflection.
+const waveMaterial = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  uniforms: { uTime: { value: 0 } },
+  vertexShader: `
+    varying vec2 vUv;
+    varying vec3 vWorldPosition;
+    uniform float uTime;
+    void main() {
+      vUv = uv;
+      vec3 displaced = position;
+      displaced.z += sin(position.x * 0.035 + uTime * 1.1) * 0.11;
+      displaced.z += sin(position.y * 0.052 - uTime * 0.8) * 0.07;
+      vec4 worldPosition = modelMatrix * vec4(displaced, 1.0);
+      vWorldPosition = worldPosition.xyz;
+      gl_Position = projectionMatrix * viewMatrix * worldPosition;
+    }
+  `,
+  fragmentShader: `
+    varying vec2 vUv;
+    varying vec3 vWorldPosition;
+    uniform float uTime;
+    void main() {
+      float a = sin(vWorldPosition.x * 0.075 + vWorldPosition.z * 0.041 + uTime * 1.7);
+      float b = sin(vWorldPosition.z * 0.11 - vWorldPosition.x * 0.028 - uTime * 1.25);
+      float c = sin((vWorldPosition.x + vWorldPosition.z) * 0.16 + uTime * 0.9);
+      float crest = smoothstep(1.35, 2.35, a + b + c);
+      float shimmer = smoothstep(0.25, 1.0, sin(vWorldPosition.x * 0.018 - vWorldPosition.z * 0.023 + uTime * 0.35));
+      vec3 deep = vec3(0.035, 0.20, 0.34);
+      vec3 foam = vec3(0.40, 0.72, 0.82);
+      vec3 color = mix(deep, foam, crest * 0.42 + shimmer * 0.08);
+      float alpha = 0.13 + crest * 0.25 + shimmer * 0.035;
+      gl_FragColor = vec4(color, alpha);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }
+  `
+});
+const waveSurface = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400, 120, 120), waveMaterial);
+waveSurface.rotation.x = -Math.PI / 2;
+waveSurface.position.y = -3.91;
+waveSurface.name = "Animated Ocean Waves";
+waveSurface.frustumCulled = false;
+scene.add(waveSurface);
+
 const world = new THREE.Group();
 scene.add(world);
 
@@ -107,20 +153,94 @@ function makeIsland(name: string, x: number, z: number, radius: number) {
   island.position.set(x, 0, z);
   world.add(island);
 
-  const base = new THREE.Mesh(
-    new THREE.CylinderGeometry(radius, radius * 1.08, 18, 64),
-    materials.sand
-  );
-  base.position.y = -4;
+  // A repeatable coastline profile gives every island its own uneven outline.
+  let seed = Math.abs(Math.floor(x * 19 + z * 37)) + 917;
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const segments = 112;
+  const coastline = Array.from({ length: segments }, (_, i) => {
+    const angle = (i / segments) * Math.PI * 2;
+    const broad = Math.sin(angle * 3 + random() * 0.3) * 0.075;
+    const medium = Math.sin(angle * 7 + 1.4) * 0.045;
+    const small = Math.sin(angle * 13 + 0.7) * 0.018;
+    return 1 + broad + medium + small;
+  });
+  const radiusAt = (i: number, scale: number) => {
+    const index = (i + segments) % segments;
+    return radius * scale * coastline[index];
+  };
+
+  // The submerged rock foundation follows the same irregular coastline.
+  const basePositions: number[] = [];
+  const baseIndices: number[] = [];
+  for (let ring = 0; ring < 3; ring++) {
+    const y = [-13, -5, 2.8][ring];
+    const scale = [0.98, 1.07, 1.0][ring];
+    for (let i = 0; i < segments; i++) {
+      const a = (i / segments) * Math.PI * 2;
+      const rr = radiusAt(i, scale);
+      basePositions.push(Math.cos(a) * rr, y, Math.sin(a) * rr);
+    }
+  }
+  for (let ring = 0; ring < 2; ring++) {
+    for (let i = 0; i < segments; i++) {
+      const next = (i + 1) % segments;
+      const a = ring * segments + i;
+      const b = ring * segments + next;
+      const c = (ring + 1) * segments + i;
+      const d = (ring + 1) * segments + next;
+      baseIndices.push(a, c, b, b, c, d);
+    }
+  }
+  const baseGeometry = new THREE.BufferGeometry();
+  baseGeometry.setAttribute("position", new THREE.Float32BufferAttribute(basePositions, 3));
+  baseGeometry.setIndex(baseIndices);
+  baseGeometry.computeVertexNormals();
+  const base = new THREE.Mesh(baseGeometry, materials.sand);
   base.castShadow = true;
   base.receiveShadow = true;
   island.add(base);
 
-  const top = new THREE.Mesh(
-    new THREE.CylinderGeometry(radius * 0.985, radius * 0.985, 1.2, 64),
-    materials.land
-  );
-  top.position.y = 5.1;
+  // A sloping sandy beach band sits between the waterline and grassy interior.
+  const shorePositions: number[] = [];
+  const shoreIndices: number[] = [];
+  for (let ring = 0; ring < 2; ring++) {
+    const scale = ring === 0 ? 1.0 : 0.87;
+    const y = ring === 0 ? 2.8 : 5.05;
+    for (let i = 0; i < segments; i++) {
+      const a = (i / segments) * Math.PI * 2;
+      const rr = radiusAt(i, scale);
+      shorePositions.push(Math.cos(a) * rr, y, Math.sin(a) * rr);
+    }
+  }
+  for (let i = 0; i < segments; i++) {
+    const next = (i + 1) % segments;
+    shoreIndices.push(i, segments + i, next, next, segments + i, segments + next);
+  }
+  const shoreGeometry = new THREE.BufferGeometry();
+  shoreGeometry.setAttribute("position", new THREE.Float32BufferAttribute(shorePositions, 3));
+  shoreGeometry.setIndex(shoreIndices);
+  shoreGeometry.computeVertexNormals();
+  const shore = new THREE.Mesh(shoreGeometry, materials.sand);
+  shore.receiveShadow = true;
+  island.add(shore);
+
+  // Irregular grassy top, triangulated from a center point to the coastline.
+  const landPositions = [0, 5.12, 0];
+  const landIndices: number[] = [];
+  for (let i = 0; i < segments; i++) {
+    const a = (i / segments) * Math.PI * 2;
+    const rr = radiusAt(i, 0.87);
+    landPositions.push(Math.cos(a) * rr, 5.12, Math.sin(a) * rr);
+    landIndices.push(0, i + 1, ((i + 1) % segments) + 1);
+  }
+  const landGeometry = new THREE.BufferGeometry();
+  landGeometry.setAttribute("position", new THREE.Float32BufferAttribute(landPositions, 3));
+  landGeometry.setIndex(landIndices);
+  landGeometry.computeVertexNormals();
+  const top = new THREE.Mesh(landGeometry, materials.land);
   top.castShadow = true;
   top.receiveShadow = true;
   island.add(top);
@@ -480,6 +600,7 @@ const clock = new THREE.Clock();
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.04);
+  waveMaterial.uniforms.uTime.value += dt;
   for (const bank of cloudBanks) {
     bank.position.x += bank.userData.drift * dt;
     if (bank.position.x > 680) bank.position.x = -680;
@@ -527,4 +648,4 @@ window.addEventListener("resize", () => {
 });
 
 const status = document.querySelector<HTMLElement>("#system-status");
-if (status) status.textContent = "WORLD ONLINE · PROTOTYPE 0.5";
+if (status) status.textContent = "WORLD ONLINE · PROTOTYPE 0.6";

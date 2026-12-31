@@ -234,7 +234,7 @@ function makeIsland(name: string, x: number, z: number, radius: number) {
     const a = (i / segments) * Math.PI * 2;
     const rr = radiusAt(i, 0.87);
     landPositions.push(Math.cos(a) * rr, 5.12, Math.sin(a) * rr);
-    landIndices.push(0, i + 1, ((i + 1) % segments) + 1);
+    landIndices.push(0, ((i + 1) % segments) + 1, i + 1);
   }
   const landGeometry = new THREE.BufferGeometry();
   landGeometry.setAttribute("position", new THREE.Float32BufferAttribute(landPositions, 3));

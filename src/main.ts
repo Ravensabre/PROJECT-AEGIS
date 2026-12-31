@@ -7,10 +7,10 @@ if (!app) throw new Error("Application root #app was not found.");
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8bb7d0);
-scene.fog = new THREE.Fog(0x8bb7d0, 500, 1500);
+scene.fog = new THREE.Fog(0x8bb7d0, 1700, 5200);
 
-const camera = new THREE.PerspectiveCamera(76, window.innerWidth / window.innerHeight, 0.1, 2400);
-camera.position.set(0, 7, 38);
+const camera = new THREE.PerspectiveCamera(76, window.innerWidth / window.innerHeight, 0.1, 10000);
+camera.position.set(0, 26, 105);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -23,22 +23,22 @@ app.appendChild(renderer.domElement);
 
 scene.add(new THREE.HemisphereLight(0xc9e8ff, 0x344354, 2.1));
 const sun = new THREE.DirectionalLight(0xfff1d6, 3.2);
-sun.position.set(-360, 255, 330);
+sun.position.set(-1080, 765, 990);
 sun.castShadow = true;
 sun.shadow.mapSize.set(4096, 4096);
-sun.shadow.camera.left = -650;
-sun.shadow.camera.right = 650;
-sun.shadow.camera.top = 650;
-sun.shadow.camera.bottom = -650;
+sun.shadow.camera.left = -2100;
+sun.shadow.camera.right = 2100;
+sun.shadow.camera.top = 2100;
+sun.shadow.camera.bottom = -2100;
 sun.shadow.camera.near = 1;
-sun.shadow.camera.far = 1500;
+sun.shadow.camera.far = 5200;
 sun.shadow.bias = -0.00015;
 sun.shadow.normalBias = 0.035;
 sun.shadow.radius = 3;
 scene.add(sun);
 
 // A real planar reflection gives the ocean a visible mirror-like surface.
-const ocean = new Reflector(new THREE.PlaneGeometry(2400, 2400), {
+const ocean = new Reflector(new THREE.PlaneGeometry(7200, 7200), {
   clipBias: 0.003,
   textureWidth: 1024,
   textureHeight: 1024,
@@ -88,7 +88,7 @@ const waveMaterial = new THREE.ShaderMaterial({
     }
   `
 });
-const waveSurface = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400, 120, 120), waveMaterial);
+const waveSurface = new THREE.Mesh(new THREE.PlaneGeometry(7200, 7200, 240, 240), waveMaterial);
 waveSurface.rotation.x = -Math.PI / 2;
 waveSurface.position.y = -3.91;
 waveSurface.name = "Animated Ocean Waves";
@@ -162,10 +162,13 @@ function makeIsland(name: string, x: number, z: number, radius: number) {
   const segments = 112;
   const coastline = Array.from({ length: segments }, (_, i) => {
     const angle = (i / segments) * Math.PI * 2;
-    const broad = Math.sin(angle * 3 + random() * 0.3) * 0.075;
-    const medium = Math.sin(angle * 7 + 1.4) * 0.045;
-    const small = Math.sin(angle * 13 + 0.7) * 0.018;
-    return 1 + broad + medium + small;
+    const phase = (Math.abs(Math.floor(x * 19 + z * 37)) % 100) * 0.031;
+    const broad = Math.sin(angle * 2 + phase) * 0.19;
+    const medium = Math.sin(angle * 5 + 1.4 + phase * 0.7) * 0.105;
+    const small = Math.sin(angle * 9 + 0.7 - phase) * 0.045;
+    const bayA = Math.pow(Math.max(0, Math.cos(angle - phase - 1.1)), 10) * 0.16;
+    const bayB = Math.pow(Math.max(0, Math.cos(angle - phase - 3.9)), 12) * 0.12;
+    return 1 + broad + medium + small - bayA - bayB;
   });
   const radiusAt = (i: number, scale: number) => {
     const index = (i + segments) % segments;
@@ -493,11 +496,11 @@ const cloudRandom = () => {
 };
 for (let i = 0; i < 24; i++) {
   const bank = new THREE.Group();
-  bank.position.set((cloudRandom() - 0.5) * 1250, 165 + cloudRandom() * 105, (cloudRandom() - 0.5) * 1250);
+  bank.position.set((cloudRandom() - 0.5) * 3750, 495 + cloudRandom() * 315, (cloudRandom() - 0.5) * 3750);
   const puffCount = 8 + Math.floor(cloudRandom() * 6);
   for (let p = 0; p < puffCount; p++) {
     const puff = new THREE.Mesh(cloudGeometry, cloudMaterial);
-    const size = 12 + cloudRandom() * 21;
+    const size = 36 + cloudRandom() * 63;
     puff.scale.set(size * (1.35 + cloudRandom() * 0.45), size * (0.52 + cloudRandom() * 0.2), size * (0.9 + cloudRandom() * 0.5));
     puff.position.set((cloudRandom() - 0.5) * 48, cloudRandom() * 9, (cloudRandom() - 0.5) * 30);
     puff.castShadow = false;
@@ -506,13 +509,17 @@ for (let i = 0; i < 24; i++) {
   }
   // A broad, low layer gives each bank a connected cloud body.
   const body = new THREE.Mesh(cloudGeometry, cloudMaterial);
-  body.scale.set(35, 10, 24);
+  body.scale.set(105, 30, 72);
   body.position.y = -1.5;
   bank.add(body);
-  bank.userData.drift = 1.0 + cloudRandom() * 1.6;
+  bank.userData.drift = 3.0 + cloudRandom() * 4.8;
   cloudBanks.push(bank);
   scene.add(bank);
 }
+
+// Expand the complete world while keeping the player and flight suit at human scale.
+// This makes the city blocks, towers, bridges and distances feel like a real metropolis.
+world.scale.setScalar(3);
 
 // A distant ring of navigation beacons gives scale and direction.
 for (const [x, z] of [[-520, -360], [520, -360], [-520, 360], [520, 360]] as const) {
@@ -603,7 +610,7 @@ function animate() {
   waveMaterial.uniforms.uTime.value += dt;
   for (const bank of cloudBanks) {
     bank.position.x += bank.userData.drift * dt;
-    if (bank.position.x > 680) bank.position.x = -680;
+    if (bank.position.x > 2040) bank.position.x = -2040;
   }
   camera.rotation.order = "YXZ";
   camera.rotation.y = yaw;
@@ -617,7 +624,7 @@ function animate() {
   if (keys.has("ShiftLeft") || keys.has("ShiftRight")) direction.y -= 1;
   if (direction.lengthSq() > 0) direction.normalize();
   const move = direction.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
-  const speed = keys.has("ControlLeft") ? 3 : keys.has("KeyE") ? 28 : 12;
+  const speed = keys.has("ControlLeft") ? 14 : keys.has("KeyE") ? 105 : 42;
   velocity.lerp(move.multiplyScalar(speed), 1 - Math.exp(-5 * dt));
 
   // Resolve movement per axis so the player can slide along building walls.
@@ -633,7 +640,7 @@ function animate() {
 
   candidate.copy(camera.position);
   candidate.y += velocity.y * dt;
-  candidate.y = Math.max(5.7, Math.min(420, candidate.y));
+  candidate.y = Math.max(17.5, Math.min(1800, candidate.y));
   if (!collidesAt(candidate)) camera.position.y = candidate.y;
   else velocity.y = 0;
 
@@ -648,4 +655,4 @@ window.addEventListener("resize", () => {
 });
 
 const status = document.querySelector<HTMLElement>("#system-status");
-if (status) status.textContent = "WORLD ONLINE · PROTOTYPE 0.6";
+if (status) status.textContent = "WORLD ONLINE · PROTOTYPE 0.7";

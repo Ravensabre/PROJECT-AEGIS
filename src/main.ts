@@ -1,5 +1,10 @@
 import * as THREE from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import "./style.css";
 
 const app = document.querySelector<HTMLDivElement>("#app");
@@ -18,8 +23,31 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.1;
+renderer.toneMappingExposure = 1.08;
 app.appendChild(renderer.domElement);
+
+// Cinematic HDR post-processing: restrained bloom and a cool-shadow / warm-highlight grade.
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.72, 0.62, 0.78);
+composer.addPass(bloomPass);
+const colorGradePass = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, uSaturation: { value: 1.10 }, uContrast: { value: 1.075 }, uWarmth: { value: 0.035 } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `
+    uniform sampler2D tDiffuse; uniform float uSaturation; uniform float uContrast; uniform float uWarmth; varying vec2 vUv;
+    void main(){
+      vec4 source = texture2D(tDiffuse, vUv); vec3 color = source.rgb;
+      float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
+      color = mix(vec3(luma), color, uSaturation);
+      color = (color - 0.5) * uContrast + 0.5;
+      color += vec3(uWarmth, uWarmth * 0.22, -uWarmth * 0.38) * smoothstep(0.25, 0.9, luma);
+      color *= vec3(0.985, 1.0, 1.025);
+      gl_FragColor = vec4(max(color, 0.0), source.a);
+    }`
+});
+composer.addPass(colorGradePass);
+composer.addPass(new OutputPass());
 
 scene.add(new THREE.HemisphereLight(0xc9e8ff, 0x344354, 2.1));
 const sun = new THREE.DirectionalLight(0xfff1d6, 3.2);
@@ -98,13 +126,39 @@ scene.add(waveSurface);
 const world = new THREE.Group();
 scene.add(world);
 
+function makeProceduralSurface(base: string, seed: number, repeatX = 8, repeatY = 8) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256; canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Could not create procedural material texture.");
+  ctx.fillStyle = base; ctx.fillRect(0, 0, 256, 256);
+  let state = seed >>> 0;
+  const rand = () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 4294967296; };
+  for (let i = 0; i < 2200; i++) {
+    const shade = Math.floor(105 + rand() * 90);
+    ctx.fillStyle = `rgba(${shade},${shade},${shade},${0.025 + rand() * 0.09})`;
+    const size = 1 + rand() * 3.5;
+    ctx.fillRect(rand() * 256, rand() * 256, size, size);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping; texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(repeatX, repeatY);
+  texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return texture;
+}
+const landTexture = makeProceduralSurface("#d0d5c7", 101, 10, 10);
+const sandTexture = makeProceduralSurface("#d8c69c", 202, 7, 7);
+const asphaltTexture = makeProceduralSurface("#858b91", 303, 5, 5);
+const concreteTexture = makeProceduralSurface("#c0c8ce", 404, 6, 6);
+
 const materials = {
-  land: new THREE.MeshStandardMaterial({ color: 0x526d62, roughness: 0.95 }),
-  sand: new THREE.MeshStandardMaterial({ color: 0xb7a47a, roughness: 1 }),
-  road: new THREE.MeshStandardMaterial({ color: 0x202b35, roughness: 0.9 }),
+  land: new THREE.MeshStandardMaterial({ color: 0x526d62, map: landTexture, roughness: 0.96 }),
+  sand: new THREE.MeshStandardMaterial({ color: 0xb7a47a, map: sandTexture, roughness: 1 }),
+  road: new THREE.MeshStandardMaterial({ color: 0x202b35, map: asphaltTexture, roughness: 0.94 }),
   roadLine: new THREE.MeshBasicMaterial({ color: 0xe8d99b }),
   glass: new THREE.MeshStandardMaterial({ color: 0x527f98, metalness: 0.42, roughness: 0.2, emissive: 0x102b3b, emissiveIntensity: 0.28 }),
-  concrete: new THREE.MeshStandardMaterial({ color: 0x8799a5, metalness: 0.18, roughness: 0.72 }),
+  concrete: new THREE.MeshStandardMaterial({ color: 0x8799a5, map: concreteTexture, metalness: 0.18, roughness: 0.76 }),
   dark: new THREE.MeshStandardMaterial({ color: 0x304454, metalness: 0.62, roughness: 0.32 }),
   window: new THREE.MeshStandardMaterial({ color: 0x9bdcf2, emissive: 0x397b9b, emissiveIntensity: 0.85, metalness: 0.25, roughness: 0.18 }),
   warmWindow: new THREE.MeshStandardMaterial({ color: 0xffd99a, emissive: 0xb87932, emissiveIntensity: 0.55, roughness: 0.35 }),
@@ -338,6 +392,21 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
       }
     }
   }
+
+  // GPU-instanced foliage batches repeated suburb detail into two draw calls per district.
+  const treeCount = 36;
+  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.65, 0.85, 5, 7), materials.gold, treeCount);
+  const crowns = new THREE.InstancedMesh(new THREE.SphereGeometry(3.8, 8, 7), materials.green, treeCount);
+  const treeDummy = new THREE.Object3D();
+  for (let i = 0; i < treeCount; i++) {
+    const angle = (i / treeCount) * Math.PI * 2;
+    const radius = 128 + random() * 65;
+    const tx = Math.cos(angle) * radius, tz = Math.sin(angle) * radius;
+    treeDummy.position.set(tx, baseY + 2.5, tz); treeDummy.scale.setScalar(1); treeDummy.updateMatrix(); trunks.setMatrixAt(i, treeDummy.matrix);
+    treeDummy.position.set(tx, baseY + 7, tz); treeDummy.scale.setScalar(0.8 + random() * 0.55); treeDummy.updateMatrix(); crowns.setMatrixAt(i, treeDummy.matrix);
+  }
+  trunks.castShadow = true; trunks.receiveShadow = true; crowns.castShadow = true; crowns.receiveShadow = true;
+  island.add(trunks, crowns);
 
   // Suburban collector streets connect the housing blocks.
   for (let lane = -2; lane <= 2; lane++) {
@@ -590,6 +659,25 @@ for (const x of [-105, -55, 0, 50]) {
 }
 addLabel("AEGIS COMMAND CARRIER", 72, 300, -390);
 
+// Atmospheric sunlight shafts: lightweight volumetric-style beams from the sun.
+const shaftMaterial = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  uniforms: { uTint: { value: new THREE.Color(0xffe8bd) } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform vec3 uTint; varying vec2 vUv; void main(){ float edge = smoothstep(0.0, 0.22, vUv.x) * (1.0 - smoothstep(0.78, 1.0, vUv.x)); float fade = smoothstep(0.0, 0.18, vUv.y) * (1.0 - smoothstep(0.72, 1.0, vUv.y)); float bands = 0.72 + 0.28 * sin(vUv.x * 42.0 + vUv.y * 11.0); gl_FragColor = vec4(uTint, edge * fade * bands * 0.075); }`
+});
+const shaftTargets = [new THREE.Vector3(-520, 0, -240), new THREE.Vector3(0, 0, 80), new THREE.Vector3(520, 0, 220)];
+for (const target of shaftTargets) {
+  const top = new THREE.Vector3(-1080, 765, 990);
+  const axis = target.clone().sub(top);
+  const length = axis.length();
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0, 150, length, 32, 1, true), shaftMaterial);
+  shaft.position.copy(top).add(target).multiplyScalar(0.5);
+  shaft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis.normalize());
+  shaft.renderOrder = 1;
+  scene.add(shaft);
+}
+
 // Volumetric-style cloud banks: layered 3D puffs with soft translucent edges
 // and a brighter sun-facing surface. This is a lightweight real-time approximation.
 const cloudMaterial = new THREE.ShaderMaterial({
@@ -807,7 +895,7 @@ function animate() {
   if (!collidesAt(candidate)) camera.position.y = candidate.y;
   else velocity.y = 0;
 
-  renderer.render(scene, camera);
+  composer.render();
 }
 animate();
 
@@ -815,7 +903,9 @@ window.addEventListener("resize", () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+  bloomPass.setSize(window.innerWidth, window.innerHeight);
 });
 
 const status = document.querySelector<HTMLElement>("#system-status");
-if (status) status.textContent = "WORLD ONLINE · PROTOTYPE 0.9";
+if (status) status.textContent = "WORLD ONLINE · PROTOTYPE 1.0";

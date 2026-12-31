@@ -5,11 +5,11 @@ const app = document.querySelector<HTMLDivElement>("#app");
 if (!app) throw new Error("Application root #app was not found.");
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x080d16);
-scene.fog = new THREE.Fog(0x080d16, 18, 70);
+scene.background = new THREE.Color(0x8bb7d0);
+scene.fog = new THREE.Fog(0x8bb7d0, 500, 1500);
 
-const camera = new THREE.PerspectiveCamera(76, window.innerWidth / window.innerHeight, 0.1, 200);
-camera.position.set(0, 1.7, 7);
+const camera = new THREE.PerspectiveCamera(76, window.innerWidth / window.innerHeight, 0.1, 2400);
+camera.position.set(0, 7, 38);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -20,85 +20,273 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.1;
 app.appendChild(renderer.domElement);
 
-const hemi = new THREE.HemisphereLight(0x9bbcff, 0x17202c, 2.0);
-scene.add(hemi);
+scene.add(new THREE.HemisphereLight(0xc9e8ff, 0x344354, 2.1));
+const sun = new THREE.DirectionalLight(0xfff1d6, 3.2);
+sun.position.set(-300, 500, 250);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+scene.add(sun);
 
-const keyLight = new THREE.DirectionalLight(0xd7e7ff, 3.0);
-keyLight.position.set(7, 12, 5);
-keyLight.castShadow = true;
-scene.add(keyLight);
-
-const cyanLight = new THREE.PointLight(0x28cfff, 18, 22);
-cyanLight.position.set(-5, 3, -5);
-scene.add(cyanLight);
-
-const floor = new THREE.Mesh(
-  new THREE.PlaneGeometry(100, 100),
-  new THREE.MeshStandardMaterial({ color: 0x182332, metalness: 0.55, roughness: 0.7 })
+const ocean = new THREE.Mesh(
+  new THREE.PlaneGeometry(2400, 2400),
+  new THREE.MeshStandardMaterial({ color: 0x174e70, metalness: 0.22, roughness: 0.42 })
 );
-floor.rotation.x = -Math.PI / 2;
-floor.position.y = -0.05;
-floor.receiveShadow = true;
-scene.add(floor);
+ocean.rotation.x = -Math.PI / 2;
+ocean.position.y = -4;
+scene.add(ocean);
 
-const grid = new THREE.GridHelper(100, 100, 0x28617a, 0x1a3445);
-grid.position.y = 0.005;
-scene.add(grid);
+const world = new THREE.Group();
+scene.add(world);
 
-const roomMaterial = new THREE.MeshStandardMaterial({ color: 0x263648, metalness: 0.7, roughness: 0.38 });
-const wallGeometry = new THREE.BoxGeometry(24, 8, 0.5);
-for (const [x, z, ry] of [[0, -12, 0], [0, 12, Math.PI], [-12, 0, Math.PI / 2], [12, 0, -Math.PI / 2]] as const) {
-  const wall = new THREE.Mesh(wallGeometry, roomMaterial);
-  wall.position.set(x, 4, z);
-  wall.rotation.y = ry;
-  wall.castShadow = true;
-  wall.receiveShadow = true;
-  scene.add(wall);
+const materials = {
+  land: new THREE.MeshStandardMaterial({ color: 0x526d62, roughness: 0.95 }),
+  sand: new THREE.MeshStandardMaterial({ color: 0xb7a47a, roughness: 1 }),
+  road: new THREE.MeshStandardMaterial({ color: 0x202b35, roughness: 0.9 }),
+  roadLine: new THREE.MeshBasicMaterial({ color: 0xe8d99b }),
+  glass: new THREE.MeshStandardMaterial({ color: 0x31566c, metalness: 0.65, roughness: 0.22 }),
+  concrete: new THREE.MeshStandardMaterial({ color: 0x687987, metalness: 0.35, roughness: 0.65 }),
+  dark: new THREE.MeshStandardMaterial({ color: 0x172735, metalness: 0.7, roughness: 0.3 }),
+  cyan: new THREE.MeshStandardMaterial({ color: 0x25cfff, emissive: 0x087caa, emissiveIntensity: 1.8 }),
+  gold: new THREE.MeshStandardMaterial({ color: 0xc99b54, metalness: 0.75, roughness: 0.24 }),
+  green: new THREE.MeshStandardMaterial({ color: 0x315c45, roughness: 1 })
+};
+
+function addBox(parent: THREE.Object3D, x: number, y: number, z: number, w: number, h: number, d: number, material: THREE.Material) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  mesh.position.set(x, y + h / 2, z);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
 }
 
-const pillarMaterial = new THREE.MeshStandardMaterial({ color: 0x34485d, metalness: 0.8, roughness: 0.3 });
-for (const x of [-10, 10]) {
-  for (const z of [-10, 10]) {
-    const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.7, 8, 0.7), pillarMaterial);
-    pillar.position.set(x, 4, z);
-    pillar.castShadow = true;
-    scene.add(pillar);
+function addLabel(text: string, x: number, y: number, z: number, color = "#9beaff") {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.fillStyle = "rgba(4, 16, 27, 0.78)";
+  ctx.fillRect(8, 8, 496, 112);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 4;
+  ctx.strokeRect(8, 8, 496, 112);
+  ctx.font = "bold 42px Arial";
+  ctx.textAlign = "center";
+  ctx.fillStyle = color;
+  ctx.fillText(text.toUpperCase(), 256, 79);
+  const texture = new THREE.CanvasTexture(canvas);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }));
+  sprite.position.set(x, y, z);
+  sprite.scale.set(58, 14.5, 1);
+  world.add(sprite);
+}
+
+function makeIsland(name: string, x: number, z: number, radius: number) {
+  const island = new THREE.Group();
+  island.position.set(x, 0, z);
+  world.add(island);
+
+  const base = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius, radius * 1.08, 18, 64),
+    materials.sand
+  );
+  base.position.y = -4;
+  base.receiveShadow = true;
+  island.add(base);
+
+  const top = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius * 0.985, radius * 0.985, 1.2, 64),
+    materials.land
+  );
+  top.position.y = 5.1;
+  top.receiveShadow = true;
+  island.add(top);
+
+  addLabel(name, x, 48, z - radius * 0.55);
+  return island;
+}
+
+function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" | "hills" | "future") {
+  const radius = 112;
+  const island = makeIsland(name, x, z, radius);
+  const baseY = 5.75;
+
+  // Main avenues and smaller cross streets.
+  addBox(island, -4, baseY, 0, 15, 0.16, 190, materials.road);
+  addBox(island, 0, baseY, -4, 190, 0.16, 15, materials.road);
+  for (let i = -3; i <= 3; i++) {
+    if (i === 0) continue;
+    addBox(island, i * 25, baseY, 0, 3.2, 0.12, 190, materials.road);
+    addBox(island, 0, baseY, i * 25, 190, 0.12, 3.2, materials.road);
   }
+
+  let seed = Math.abs(Math.floor(x * 17 + z * 31)) + 123;
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  for (let gx = -3; gx <= 3; gx++) {
+    for (let gz = -3; gz <= 3; gz++) {
+      if (Math.abs(gx) <= 1 && Math.abs(gz) <= 1) continue;
+      const bx = gx * 24 + (random() - 0.5) * 5;
+      const bz = gz * 24 + (random() - 0.5) * 5;
+      if (Math.hypot(bx, bz) > 94) continue;
+      const width = 9 + random() * 7;
+      const depth = 9 + random() * 7;
+      let height = 22 + random() * 48;
+      if (style === "dense") height += 35;
+      if (style === "harbor") height += 15;
+      if (style === "hills") height *= 0.72;
+      if (style === "future") height += 45;
+      const building = addBox(island, bx, baseY, bz, width, height, depth, random() > 0.45 ? materials.glass : materials.concrete);
+      if (style === "future" || random() > 0.68) {
+        addBox(island, bx, baseY + height, bz, width * 0.55, 2.2, depth * 0.55, materials.cyan);
+      }
+      if (random() > 0.45) {
+        const roof = addBox(island, bx, baseY + height, bz, width * 0.7, 1.2, depth * 0.7, materials.dark);
+        roof.castShadow = false;
+      }
+    }
+  }
+
+  // Small green spaces and waterfront details.
+  for (let i = 0; i < 9; i++) {
+    const px = (random() - 0.5) * 170;
+    const pz = (random() - 0.5) * 170;
+    if (Math.hypot(px, pz) < 32) continue;
+    const park = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, 0.35, 16), materials.green);
+    park.position.set(px, baseY + 0.12, pz);
+    island.add(park);
+  }
+
+  if (style === "dense") {
+    // Signature headquarters tower.
+    addBox(island, 0, baseY, -8, 27, 112, 27, materials.dark);
+    addBox(island, 0, baseY + 112, -8, 18, 18, 18, materials.cyan);
+    addBox(island, 0, baseY + 130, -8, 2, 24, 2, materials.gold);
+    addLabel("AEGIS TOWER", x, 170, z - 8);
+  }
+
+  if (style === "harbor") {
+    // Harbor-side landmark towers.
+    for (let i = 0; i < 3; i++) {
+      const h = 100 + i * 28;
+      addBox(island, -45 + i * 42, baseY, -48, 17, h, 17, materials.glass);
+      addBox(island, -45 + i * 42, baseY + h, -48, 17, 2, 17, materials.cyan);
+    }
+    addLabel("VICTORIA HARBOR", x, 175, z - 50);
+  }
+
+  if (style === "hills") {
+    for (let i = 0; i < 5; i++) {
+      const hill = new THREE.Mesh(new THREE.ConeGeometry(25 + i * 3, 28 + i * 4, 5), materials.green);
+      hill.position.set(-75 + i * 37, 15 + i * 2, 72);
+      island.add(hill);
+    }
+    // Stylized suspension bridge.
+    addBox(island, 0, baseY + 20, 92, 190, 2.5, 5, materials.gold);
+    for (const px of [-68, 68]) {
+      addBox(island, px, baseY, 92, 5, 58, 5, materials.gold);
+    }
+    addLabel("GOLDEN GATE", x, 100, z + 92);
+  }
+
+  if (style === "future") {
+    addBox(island, 0, baseY, 0, 34, 150, 34, materials.dark);
+    addBox(island, 0, baseY + 150, 0, 23, 12, 23, materials.cyan);
+    for (let i = 0; i < 4; i++) {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(34 + i * 7, 1.1, 8, 64),
+        materials.cyan
+      );
+      ring.position.set(0, 42 + i * 24, 0);
+      ring.rotation.x = Math.PI / 2;
+      island.add(ring);
+    }
+    addLabel("NEO CITY", x, 205, z);
+  }
+  return island;
 }
 
-const glowMaterial = new THREE.MeshBasicMaterial({ color: 0x20cfff });
-for (let i = -4; i <= 4; i += 2) {
-  const strip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 18), glowMaterial);
-  strip.position.set(i, 0.04, 0);
-  scene.add(strip);
+// The AEGIS estate sits on its own central island.
+const estate = makeIsland("AEGIS ESTATE", 0, 0, 112);
+addBox(estate, 0, 5.75, -42, 62, 22, 34, materials.concrete);
+addBox(estate, 0, 27.75, -42, 66, 2, 38, materials.dark);
+addBox(estate, -9, 10, -24, 20, 13, 2, materials.glass);
+addBox(estate, 0, 5.75, 16, 58, 0.5, 44, materials.road);
+addBox(estate, 0, 6.1, 16, 44, 0.25, 30, materials.cyan);
+addLabel("PRIVATE LANDING PAD", 0, 38, 16);
+
+// Underground-inspired build lab entrance and visible workshop block.
+addBox(estate, 47, 5.75, -37, 25, 12, 24, materials.dark);
+addBox(estate, 47, 18, -37, 18, 1.2, 17, materials.cyan);
+addLabel("BUILD LAB", 47, 37, -37);
+
+makeCity("MANHATTAN", -265, -205, "dense");
+makeCity("HONG KONG", 265, -205, "harbor");
+makeCity("SAN FRANCISCO", -265, 225, "hills");
+makeCity("NEO CITY", 265, 225, "future");
+
+// A long bridge and small islands make the ocean feel less empty.
+const bridge = new THREE.Group();
+bridge.position.set(-132, 0, 12);
+world.add(bridge);
+addBox(bridge, 0, 7, 0, 150, 2, 7, materials.concrete);
+for (const x of [-60, 60]) {
+  addBox(bridge, x, 7, 0, 3, 38, 3, materials.gold);
+}
+for (let i = -5; i <= 5; i++) {
+  addBox(bridge, i * 13, 9.2, 0, 0.35, 0.35, 7, materials.roadLine);
 }
 
-// Simple first-person forearm assemblies: temporary geometry until original suit models are ready.
+// The aerial command carrier hovers above the central sea.
+const carrier = new THREE.Group();
+carrier.position.set(0, 132, -155);
+world.add(carrier);
+addBox(carrier, 0, 0, 0, 125, 12, 48, materials.dark);
+addBox(carrier, 0, 12, -4, 86, 8, 34, materials.concrete);
+addBox(carrier, 0, 20, -4, 46, 5, 22, materials.glass);
+addBox(carrier, 0, 25, -4, 22, 3, 12, materials.cyan);
+for (const x of [-48, 48]) {
+  addBox(carrier, x, -5, 0, 20, 3, 38, materials.concrete);
+  const rotor = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 2, 32), materials.cyan);
+  rotor.position.set(x, -8, 0);
+  carrier.add(rotor);
+}
+addLabel("AEGIS COMMAND CARRIER", 0, 174, -155);
+
+// A distant ring of navigation beacons gives scale and direction.
+for (const [x, z] of [[-520, -360], [520, -360], [-520, 360], [520, 360]] as const) {
+  const beacon = new THREE.Group();
+  beacon.position.set(x, 8, z);
+  world.add(beacon);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 28, 12), materials.dark);
+  pole.position.y = 14;
+  beacon.add(pole);
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(3, 16, 12), materials.cyan);
+  lamp.position.y = 30;
+  beacon.add(lamp);
+}
+
 function createForearm(side: -1 | 1): THREE.Group {
   const group = new THREE.Group();
   const dark = new THREE.MeshStandardMaterial({ color: 0x263747, metalness: 0.85, roughness: 0.24 });
   const edge = new THREE.MeshStandardMaterial({ color: 0x91b7c8, metalness: 0.8, roughness: 0.22 });
   const palm = new THREE.MeshStandardMaterial({ color: 0x40596b, metalness: 0.75, roughness: 0.3 });
-
   const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.78), dark);
   forearm.position.set(side * 0.42, -0.34, -0.72);
   group.add(forearm);
-
   const cuff = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.28, 0.18), edge);
   cuff.position.set(side * 0.42, -0.34, -0.37);
   group.add(cuff);
-
   const hand = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.16, 0.28), palm);
   hand.position.set(side * 0.42, -0.43, -1.18);
   group.add(hand);
-
-  const emitter = new THREE.Mesh(
-    new THREE.SphereGeometry(0.075, 16, 12),
-    new THREE.MeshBasicMaterial({ color: 0x42dfff })
-  );
+  const emitter = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12), new THREE.MeshBasicMaterial({ color: 0x42dfff }));
   emitter.position.set(side * 0.42, -0.27, -1.02);
   group.add(emitter);
-
   group.traverse((object) => {
     if (object instanceof THREE.Mesh) object.renderOrder = 2;
   });
@@ -114,7 +302,6 @@ const keys = new Set<string>();
 let yaw = 0;
 let pitch = 0;
 let pointerLocked = false;
-
 window.addEventListener("keydown", (event) => keys.add(event.code));
 window.addEventListener("keyup", (event) => keys.delete(event.code));
 renderer.domElement.addEventListener("click", () => renderer.domElement.requestPointerLock());
@@ -132,15 +319,12 @@ document.addEventListener("mousemove", (event) => {
 const velocity = new THREE.Vector3();
 const direction = new THREE.Vector3();
 const clock = new THREE.Clock();
-
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.04);
-
   camera.rotation.order = "YXZ";
   camera.rotation.y = yaw;
   camera.rotation.x = pitch;
-
   direction.set(0, 0, 0);
   if (keys.has("KeyW")) direction.z -= 1;
   if (keys.has("KeyS")) direction.z += 1;
@@ -149,13 +333,11 @@ function animate() {
   if (keys.has("Space")) direction.y += 1;
   if (keys.has("ShiftLeft") || keys.has("ShiftRight")) direction.y -= 1;
   if (direction.lengthSq() > 0) direction.normalize();
-
   const move = direction.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
-  const speed = keys.has("ControlLeft") ? 3 : 7;
-  velocity.lerp(move.multiplyScalar(speed), 1 - Math.exp(-8 * dt));
+  const speed = keys.has("ControlLeft") ? 3 : keys.has("KeyE") ? 28 : 12;
+  velocity.lerp(move.multiplyScalar(speed), 1 - Math.exp(-5 * dt));
   camera.position.addScaledVector(velocity, dt);
-  camera.position.y = Math.max(0.5, Math.min(7, camera.position.y));
-
+  camera.position.y = Math.max(5.7, Math.min(420, camera.position.y));
   renderer.render(scene, camera);
 }
 animate();
@@ -167,4 +349,4 @@ window.addEventListener("resize", () => {
 });
 
 const status = document.querySelector<HTMLElement>("#system-status");
-if (status) status.textContent = "SYSTEM ONLINE · PROTOTYPE 0.1";
+if (status) status.textContent = "WORLD ONLINE · PROTOTYPE 0.2";

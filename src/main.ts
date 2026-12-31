@@ -508,7 +508,7 @@ function addHighway(name: string, points: THREE.Vector3[]) {
 }
 addHighway("AEGIS NORTH EXPRESSWAY", [
   new THREE.Vector3(0, 8, -35), new THREE.Vector3(0, 8, -120),
-  new THREE.Vector3(-265, 8, -205), new THREE.Vector3(-265, 8, -205)
+  new THREE.Vector3(-265, 8, -205)
 ]);
 addHighway("EASTERN COAST EXPRESSWAY", [
   new THREE.Vector3(0, 8, -35), new THREE.Vector3(150, 8, 35),

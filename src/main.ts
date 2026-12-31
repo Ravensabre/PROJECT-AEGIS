@@ -534,7 +534,7 @@ hullShape.lineTo(112, -58);
 hullShape.lineTo(155, -20);
 hullShape.lineTo(130, 46);
 hullShape.lineTo(-125, 46);
-hullShape.close();
+hullShape.lineTo(-150, -18);
 const hull = new THREE.Mesh(new THREE.ExtrudeGeometry(hullShape, { depth: 24, bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: 5, bevelThickness: 5 }), materials.dark);
 hull.rotation.x = -Math.PI / 2;
 hull.position.y = -22;

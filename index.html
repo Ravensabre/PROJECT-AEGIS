@@ -26,6 +26,26 @@
         </div>
       </header>
 
+      <section class="suit-panel panel" id="suit-panel">
+        <div class="panel-heading"><span>SUIT INTEGRITY</span><span class="suit-state" id="suit-state">NOMINAL</span></div>
+        <div class="suit-display">
+          <svg class="suit-silhouette" viewBox="0 0 100 150" role="img" aria-label="Powered armor suit status silhouette">
+            <path d="M38 8 L62 8 L70 19 L67 34 L78 43 L91 78 L82 84 L72 62 L76 104 L68 145 L55 145 L51 104 L47 145 L33 145 L24 104 L28 62 L18 84 L9 78 L22 43 L33 34 L30 19 Z"/>
+            <path class="suit-core" d="M50 42 L61 54 L57 70 L43 70 L39 54 Z"/>
+            <path class="suit-detail" d="M35 23 L65 23 M30 83 L70 83 M34 112 L46 112 M54 112 L66 112"/>
+          </svg>
+          <div class="suit-details">
+            <div class="suit-condition" id="suit-condition">100% <small>INTEGRITY</small></div>
+            <div class="hint">ARMOR FRAME // MK-I</div>
+            <div class="hint" id="suit-diagnostic">ALL SYSTEMS NOMINAL</div>
+          </div>
+        </div>
+        <div class="power-heading"><span class="label">MAIN POWER</span><strong id="power-value">100%</strong></div>
+        <div class="power-bar"><span id="power-bar"></span></div>
+        <div class="power-source"><span class="power-indicator"></span><span>AEGIS COMPACT FUSION CORE</span></div>
+        <div class="hint power-reserve">INTERNAL CAPACITOR // RESERVE BUFFER</div>
+      </section>
+
       <div class="reticle">
         <span class="reticle-ring"></span><span class="reticle-core"></span>
         <span class="reticle-mark top"></span><span class="reticle-mark right"></span>

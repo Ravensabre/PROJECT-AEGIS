@@ -345,7 +345,7 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
       const bx = gx * 56 + 28 + (random() - 0.5) * 8;
       const bz = gz * 56 + 28 + (random() - 0.5) * 8;
       if (Math.abs(bx) < 48 && Math.abs(bz) < 48) continue;
-      if (Math.hypot(bx, bz) > 174) continue;
+      if (Math.hypot(bx, bz) > 135) continue;
       const width = 18 + random() * 8;
       const depth = 18 + random() * 8;
       let height = 52 + random() * 72;
@@ -433,7 +433,7 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
       if (Math.abs(row) < 2 && Math.abs(col) < 2) continue;
       const hx = col * 56 + 28 + (random() - 0.5) * 8;
       const hz = row * 56 + 28 + (random() - 0.5) * 8;
-      if (Math.hypot(hx, hz) < 118 || Math.hypot(hx, hz) > 205) continue;
+      if (Math.hypot(hx, hz) < 142 || Math.hypot(hx, hz) > 205) continue;
       const houseW = 13 + random() * 7;
       const houseD = 13 + random() * 7;
       const houseH = 8 + random() * 5;

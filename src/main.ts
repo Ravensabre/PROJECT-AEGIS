@@ -1092,11 +1092,13 @@ function getCarrierDeckFloor(position: THREE.Vector3): number | null {
   // Convert the player's scaled world coordinates into the carrier's local layout.
   const localX = position.x / WORLD_SCALE - carrier.position.x;
   const localZ = position.z / WORLD_SCALE - carrier.position.z;
-  const halfLength = 150;
-  const halfWidth = 47;
-  if (Math.abs(localX) > halfLength - 2 || Math.abs(localZ) > halfWidth - 2) return null;
+  // The upper concrete flight deck extends beyond the painted black runway.
+  // Keep a small safety margin inside the actual 330 x 112 deck footprint.
+  const halfLength = 163;
+  const halfWidth = 55;
+  if (Math.abs(localX) > halfLength || Math.abs(localZ) > halfWidth) return null;
 
-  // Top of the finished runway surface, plus the player's standing offset.
+  // The top of the road-material deck slab is at local Y = 11.2.
   const deckSurface = (carrier.position.y + 11.2) * WORLD_SCALE;
   return deckSurface + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE;
 }
@@ -1258,7 +1260,11 @@ function animate() {
   const landFloor = 5.12 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE;
   // All elevated bridges and skyways have been removed. Use island terrain only.
   const carrierFloor = getCarrierDeckFloor(candidate);
-  const carrierLanding = carrierFloor !== null && camera.position.y >= carrierFloor - 5;
+  // Keep the player on the carrier's upper deck even at the runway perimeter.
+  // A wider recovery window prevents a small edge drop from trapping them below it.
+  const carrierLanding = carrierFloor !== null &&
+    camera.position.y >= carrierFloor - 24 &&
+    candidate.y <= carrierFloor;
   const terrainFloor = carrierLanding
     ? carrierFloor
     : isOverLand(candidate) ? landFloor : 17.5;

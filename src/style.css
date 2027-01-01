@@ -90,3 +90,19 @@ canvas{display:block;width:100%;height:100%}
 .suit-panel.power-off{border-color:#ff435a;box-shadow:0 0 25px #ff263b66,inset 0 0 28px #ff263b22}
 .suit-panel.power-off #power-mode,.suit-panel.power-off #power-diagnostic{color:#ff6575}
 .suit-panel.power-off .aux-indicator{background:#ff4055;box-shadow:0 0 8px #ff4055}
+
+/* Aircraft-style artificial horizon */
+.attitude-indicator{position:absolute;left:50%;top:116px;transform:translateX(-50%);width:190px;padding:9px 11px 8px;z-index:2}
+.attitude-heading,.attitude-readout{display:flex;justify-content:space-between;align-items:center;color:#9ed8e8;font-size:8px;letter-spacing:.13em}
+.attitude-window{position:relative;width:126px;height:126px;margin:8px auto 7px;border:2px solid #91d9e8;border-radius:50%;overflow:hidden;background:#132c3a;box-shadow:0 0 15px #24cfff33,inset 0 0 10px #00101c}
+.attitude-scene{position:absolute;left:-48px;top:-76px;width:220px;height:280px;transform-origin:110px 140px}
+.attitude-sky{position:absolute;inset:0 0 50%;background:linear-gradient(#287da5,#75c6dc)}
+.attitude-ground{position:absolute;inset:50% 0 0;background:linear-gradient(#986c43,#4b392f)}
+.attitude-horizon-line{position:absolute;left:0;right:0;top:50%;height:2px;background:#fff4d0;box-shadow:0 0 5px #fff}
+.pitch-mark{position:absolute;left:50%;display:flex;align-items:center;gap:5px;transform:translateX(-50%);color:#f4fbff;font:7px "IBM Plex Mono",monospace;text-shadow:0 1px 3px #123}
+.pitch-mark i{display:block;width:34px;border-top:1px solid #fff}
+.pitch-10{top:36%}.pitch-20{top:22%}.pitch-minus-10{top:62%}.pitch-minus-20{top:76%}
+.attitude-aircraft{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#ffe08a;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 3px #08121b)}
+.attitude-readout{font-size:7px;color:#b4e6ef}
+@media(max-width:760px){.attitude-indicator{top:130px;left:50%;width:150px;padding:7px}.attitude-window{width:100px;height:100px}.attitude-scene{transform-origin:110px 140px;transform:scale(.9)}.attitude-aircraft{padding:0 6px}}
+@media(max-height:520px){.attitude-indicator{top:85px;left:50%;width:150px}.attitude-window{width:94px;height:94px;margin:4px auto}}

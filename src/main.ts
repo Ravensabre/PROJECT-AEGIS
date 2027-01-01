@@ -1007,7 +1007,11 @@ function animate() {
   camera.rotation.x = pitch;
 
   // Power is consumed only while flight mode is engaged.
-  const boostActive = movementMode === "FLIGHT" && keys.has("KeyE");
+  const hasFlightMovementInput =
+    keys.has("KeyW") || keys.has("KeyA") || keys.has("KeyS") || keys.has("KeyD") ||
+    keys.has("Space") || keys.has("ShiftLeft") || keys.has("ShiftRight");
+  // Boost only consumes extra power while the player is actually commanding movement.
+  const boostActive = movementMode === "FLIGHT" && keys.has("KeyE") && hasFlightMovementInput;
   if (movementMode === "FLIGHT") {
     if (suitPower > 0) {
       suitPower = THREE.MathUtils.clamp(suitPower - (boostActive ? 2.8 : 0.18) * dt, 0, 100);

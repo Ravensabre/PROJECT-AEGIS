@@ -1089,18 +1089,26 @@ function getElevatedRoadFloor(_position: THREE.Vector3): number | null {
 }
 
 function getCarrierDeckFloor(position: THREE.Vector3): number | null {
-  // Convert the player's scaled world coordinates into the carrier's local layout.
+  // Convert scaled world coordinates into the carrier's local layout.
   const localX = position.x / WORLD_SCALE - carrier.position.x;
   const localZ = position.z / WORLD_SCALE - carrier.position.z;
-  // The upper concrete flight deck extends beyond the painted black runway.
-  // Keep a small safety margin inside the actual 330 x 112 deck footprint.
-  const halfLength = 163;
-  const halfWidth = 55;
-  if (Math.abs(localX) > halfLength || Math.abs(localZ) > halfWidth) return null;
 
-  // The top of the road-material deck slab is at local Y = 11.2.
-  const deckSurface = (carrier.position.y + 11.2) * WORLD_SCALE;
-  return deckSurface + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE;
+  const standingOffset = PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE;
+
+  // Upper black flight deck: the runway and surrounding dark deck slab.
+  if (Math.abs(localX) <= 155 && Math.abs(localZ) <= 50) {
+    const upperSurface = (carrier.position.y + 10.6) * WORLD_SCALE;
+    return upperSurface + standingOffset;
+  }
+
+  // Lower grey maintenance deck: exposed concrete around the upper runway.
+  // This is a separate walkable level, not a recovery snap back to the runway.
+  if (Math.abs(localX) <= 165 && Math.abs(localZ) <= 56) {
+    const lowerSurface = (carrier.position.y + 4.5) * WORLD_SCALE;
+    return lowerSurface + standingOffset;
+  }
+
+  return null;
 }
 
 function isOverLand(position: THREE.Vector3): boolean {
@@ -1258,16 +1266,9 @@ function animate() {
   candidate.copy(camera.position);
   candidate.y += velocity.y * dt;
   const landFloor = 5.12 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE;
-  // All elevated bridges and skyways have been removed. Use island terrain only.
+  // Carrier has two genuinely walkable levels: the upper runway and lower grey deck.
   const carrierFloor = getCarrierDeckFloor(candidate);
-  // Keep the player on the carrier's upper deck even at the runway perimeter.
-  // A wider recovery window prevents a small edge drop from trapping them below it.
-  const carrierLanding = carrierFloor !== null &&
-    // The lower grey structure is only a few units beneath the runway.
-    // Recover from that layer instead of letting the player become trapped there.
-    camera.position.y >= carrierFloor - 60 &&
-    candidate.y <= carrierFloor;
-  const terrainFloor = carrierLanding
+  const terrainFloor = carrierFloor !== null
     ? carrierFloor
     : isOverLand(candidate) ? landFloor : 17.5;
   const reachedGround = candidate.y <= terrainFloor;

@@ -871,6 +871,14 @@ const velocity = new THREE.Vector3();
 const direction = new THREE.Vector3();
 const candidate = new THREE.Vector3();
 const clock = new THREE.Clock();
+const suitPanel = document.querySelector<HTMLElement>("#suit-panel");
+const suitStateEl = document.querySelector<HTMLElement>("#suit-state");
+const suitConditionEl = document.querySelector<HTMLElement>("#suit-condition");
+const suitDiagnosticEl = document.querySelector<HTMLElement>("#suit-diagnostic");
+const powerValueEl = document.querySelector<HTMLElement>("#power-value");
+const powerBarEl = document.querySelector<HTMLElement>("#power-bar");
+let suitIntegrity = 100;
+let suitPower = 100;
   const altitudeEl = document.querySelector<HTMLElement>("#altitude-value");
   const speedEl = document.querySelector<HTMLElement>("#speed-value");
   const headingEl = document.querySelector<HTMLElement>("#heading-value");
@@ -924,6 +932,22 @@ function animate() {
   else velocity.y = 0;
 
   const speedNow = velocity.length();
+  // Boost draws from the suit's reserve capacitor; the compact fusion core recharges it when load is low.
+  const boostActive = keys.has("KeyE");
+  const movingLoad = speedNow > 3 ? 0.12 : 0;
+  const powerDrain = (boostActive ? 2.8 : movingLoad) * dt;
+  const powerRecharge = boostActive ? 0 : (speedNow < 3 ? 1.15 : 0.38) * dt;
+  suitPower = THREE.MathUtils.clamp(suitPower - powerDrain + powerRecharge, 0, 100);
+  const suitCritical = suitIntegrity <= 35;
+  if (suitPanel) {
+    suitPanel.classList.toggle("critical", suitCritical);
+    suitPanel.classList.toggle("low-power", suitPower <= 20);
+  }
+  if (suitStateEl) suitStateEl.textContent = suitCritical ? "CRITICAL" : suitIntegrity <= 70 ? "DAMAGED" : "NOMINAL";
+  if (suitConditionEl) suitConditionEl.innerHTML = `${Math.round(suitIntegrity)}% <small>INTEGRITY</small>`;
+  if (suitDiagnosticEl) suitDiagnosticEl.textContent = suitCritical ? "ARMOR FAILURE WARNING" : suitIntegrity <= 70 ? "REPAIR REQUIRED" : "ALL SYSTEMS NOMINAL";
+  if (powerValueEl) powerValueEl.textContent = `${Math.round(suitPower)}%`;
+  if (powerBarEl) powerBarEl.style.width = `${suitPower}%`;
   const heading = ((THREE.MathUtils.radToDeg(yaw) % 360) + 360) % 360;
   if (altitudeEl) altitudeEl.textContent = Math.max(0, Math.round(camera.position.y)).toLocaleString();
   if (speedEl) speedEl.textContent = Math.round(speedNow).toString();

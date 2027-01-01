@@ -1016,7 +1016,8 @@ function animate() {
   previousYaw = yaw;
   const turnRate = dt > 0 ? yawDelta / dt : 0;
   const bankAllowed = movementMode === "FLIGHT";
-  const targetBank = bankAllowed ? THREE.MathUtils.clamp(-turnRate * 0.20, -0.42, 0.42) : 0;
+  // Roll into the direction of the turn, like an aircraft coordinating a turn.
+  const targetBank = bankAllowed ? THREE.MathUtils.clamp(turnRate * 0.20, -0.42, 0.42) : 0;
   bankRoll = THREE.MathUtils.damp(bankRoll, targetBank, 3.8, dt);
   camera.rotation.z = bankRoll;
   if (attitudeSceneEl) {

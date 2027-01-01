@@ -315,13 +315,17 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
   const island = makeIsland(name, x, z, radius);
   const baseY = 5.75;
 
-  // Main avenues and smaller cross streets.
-  addBox(island, -4, baseY, 0, 15, 0.16, 190, materials.road);
-  addBox(island, 0, baseY, -4, 190, 0.16, 15, materials.road);
-  for (let i = -3; i <= 3; i++) {
-    if (i === 0) continue;
-    addBox(island, i * 25, baseY, 0, 3.2, 0.12, 190, materials.road);
-    addBox(island, 0, baseY, i * 25, 190, 0.12, 3.2, materials.road);
+  // A proper block grid: broad avenues every 56 units, with smaller
+  // cross streets defining spacious rectangular development parcels.
+  for (let lane = -3; lane <= 3; lane++) {
+    const roadWidth = lane === 0 ? 13 : 8;
+    addBox(island, lane * 56, baseY, 0, roadWidth, 0.16, 390, materials.road);
+    addBox(island, 0, baseY, lane * 56, 390, 0.16, roadWidth, materials.road);
+    // Pale sidewalks run along both sides of each street.
+    for (const side of [-1, 1]) {
+      addBox(island, lane * 56 + side * (roadWidth / 2 + 2.2), baseY + 0.08, 0, 2.4, 0.18, 390, materials.concrete);
+      addBox(island, 0, baseY + 0.08, lane * 56 + side * (roadWidth / 2 + 2.2), 390, 0.18, 2.4, materials.concrete);
+    }
   }
 
   let seed = Math.abs(Math.floor(x * 17 + z * 31)) + 123;
@@ -334,14 +338,16 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
   const coolWindowMatrices: THREE.Matrix4[] = [];
   const warmWindowMatrices: THREE.Matrix4[] = [];
 
-  for (let gx = -3; gx <= 3; gx++) {
-    for (let gz = -3; gz <= 3; gz++) {
-      if (Math.abs(gx) <= 1 && Math.abs(gz) <= 1) continue;
-      const bx = gx * 24 + (random() - 0.5) * 5;
-      const bz = gz * 24 + (random() - 0.5) * 5;
-      if (Math.hypot(bx, bz) > 94) continue;
-      const width = 15 + random() * 11;
-      const depth = 15 + random() * 11;
+  // Buildings are placed at the centers of road-bounded blocks, never on
+  // the street centerlines. Wider parcels leave room for plazas and trees.
+  for (let gx = -3; gx <= 2; gx++) {
+    for (let gz = -3; gz <= 2; gz++) {
+      const bx = gx * 56 + 28 + (random() - 0.5) * 8;
+      const bz = gz * 56 + 28 + (random() - 0.5) * 8;
+      if (Math.abs(bx) < 48 && Math.abs(bz) < 48) continue;
+      if (Math.hypot(bx, bz) > 174) continue;
+      const width = 18 + random() * 8;
+      const depth = 18 + random() * 8;
       let height = 52 + random() * 72;
       if (style === "dense") height += 55;
       if (style === "harbor") height += 38;
@@ -425,8 +431,8 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
   for (let row = -3; row <= 3; row++) {
     for (let col = -3; col <= 3; col++) {
       if (Math.abs(row) < 2 && Math.abs(col) < 2) continue;
-      const hx = col * 43 + (random() - 0.5) * 8;
-      const hz = row * 43 + (random() - 0.5) * 8;
+      const hx = col * 56 + 28 + (random() - 0.5) * 8;
+      const hz = row * 56 + 28 + (random() - 0.5) * 8;
       if (Math.hypot(hx, hz) < 118 || Math.hypot(hx, hz) > 205) continue;
       const houseW = 13 + random() * 7;
       const houseD = 13 + random() * 7;
@@ -465,9 +471,9 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
   island.add(trunks, crowns);
 
   // Suburban collector streets connect the housing blocks.
-  for (let lane = -2; lane <= 2; lane++) {
-    addBox(island, lane * 43, baseY, 0, 5.5, 0.18, 220, materials.road);
-    addBox(island, 0, baseY, lane * 43, 220, 0.18, 5.5, materials.road);
+  for (let lane = -3; lane <= 3; lane++) {
+    addBox(island, lane * 56, baseY, 0, 6.5, 0.18, 390, materials.road);
+    addBox(island, 0, baseY, lane * 56, 390, 0.18, 6.5, materials.road);
   }
 
   // Small green spaces and waterfront details.
@@ -483,7 +489,7 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
   // Streetlights along the main avenues.
   for (let i = -3; i <= 3; i++) {
     for (const side of [-1, 1]) {
-      const lampX = i * 24 + side * 10;
+      const lampX = i * 56 + side * 11;
       const lampZ = 13 * side;
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 7, 8), materials.dark);
       pole.position.set(lampX, baseY + 3.5, lampZ);

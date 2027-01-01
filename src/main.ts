@@ -1263,7 +1263,9 @@ function animate() {
   // Keep the player on the carrier's upper deck even at the runway perimeter.
   // A wider recovery window prevents a small edge drop from trapping them below it.
   const carrierLanding = carrierFloor !== null &&
-    camera.position.y >= carrierFloor - 24 &&
+    // The lower grey structure is only a few units beneath the runway.
+    // Recover from that layer instead of letting the player become trapped there.
+    camera.position.y >= carrierFloor - 60 &&
     candidate.y <= carrierFloor;
   const terrainFloor = carrierLanding
     ? carrierFloor

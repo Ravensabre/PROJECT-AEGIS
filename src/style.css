@@ -54,3 +54,29 @@ canvas{display:block;width:100%;height:100%}
 .locked .click-hint{display:none}
 @media(max-width:760px){.hud{padding:14px}.brand{font-size:19px}.brand-block .label{font-size:6px}.compass{top:85px;width:180px}.telemetry{top:125px;left:14px;width:170px;padding:9px}.metric-value{font-size:16px}.system-panel{min-width:0;padding:8px}.system-panel .value{font-size:12px}.controls-panel,.link-panel{min-width:0;padding:8px}.key-row{gap:3px;font-size:7px}.key-row kbd{font-size:8px;padding:2px 3px}.bottom-center{bottom:12px}.bottom-center .hint{font-size:6px}.target-readout{font-size:7px}}
 @media(max-height:520px){.telemetry{top:90px}.bottom-center{display:none}.hud{padding-top:12px;padding-bottom:12px}}
+
+.suit-panel{position:absolute;right:30px;top:116px;width:230px;transition:border-color .2s,box-shadow .2s}
+.suit-display{display:flex;align-items:center;gap:13px;min-height:105px}
+.suit-silhouette{width:66px;height:100px;overflow:visible;fill:#31566a;stroke:#8bdff2;stroke-width:2;filter:drop-shadow(0 0 5px #32cfff66)}
+.suit-silhouette .suit-core{fill:#39dfff;stroke:#b6f6ff;stroke-width:1.5}
+.suit-silhouette .suit-detail{fill:none;stroke:#9cecff;stroke-width:2;stroke-linecap:round}
+.suit-details{display:flex;flex-direction:column;gap:7px;min-width:0}
+.suit-condition{font:700 23px "Rajdhani",sans-serif;color:#e8faff;letter-spacing:.06em}
+.suit-condition small{display:block;font:8px "IBM Plex Mono",monospace;color:#83aebe;letter-spacing:.13em}
+#suit-state{font-size:8px;color:#65edc2}
+.suit-panel.critical{border-color:#ff4d5fbb;box-shadow:0 0 22px #ff263b44,inset 0 0 25px #ff263b18}
+.suit-panel.critical .suit-silhouette{fill:#662b36;stroke:#ff6574;filter:drop-shadow(0 0 7px #ff263b99)}
+.suit-panel.critical .suit-silhouette .suit-core{fill:#ff334d;stroke:#ffd4d8}
+.suit-panel.critical .suit-silhouette .suit-detail{stroke:#ff9ba5}
+.suit-panel.critical #suit-state,.suit-panel.critical .suit-condition{color:#ff6675}
+.power-heading{display:flex;align-items:center;justify-content:space-between;margin-top:9px}
+.power-heading strong{font:700 18px "Rajdhani",sans-serif;color:#9cf4ff}
+.power-bar{height:5px;background:#193746;margin-top:5px;overflow:hidden}
+.power-bar span{display:block;width:100%;height:100%;background:linear-gradient(90deg,#27a9d5,#67f0dc);box-shadow:0 0 10px #42dfff;transition:width .2s,background .2s}
+.power-source{display:flex;align-items:center;gap:7px;margin-top:9px;color:#a9dce8;font-size:8px;letter-spacing:.055em}
+.power-indicator{width:5px;height:5px;border-radius:50%;background:#67edc2;box-shadow:0 0 7px #67edc2;flex:none}
+.power-reserve{margin-top:5px;font-size:7px}
+.suit-panel.low-power .power-heading strong{color:#ffbf69}
+.suit-panel.low-power .power-bar span{background:linear-gradient(90deg,#ff9c4a,#ffce72)}
+@media(max-width:760px){.suit-panel{right:14px;top:265px;width:170px;padding:8px}.suit-display{min-height:78px;gap:8px}.suit-silhouette{width:48px;height:76px}.suit-condition{font-size:18px}.power-source{font-size:6px}.power-reserve{font-size:6px}}
+@media(max-height:520px){.suit-panel{top:90px;right:14px;width:190px}.suit-display{min-height:70px}.suit-silhouette{height:65px}}

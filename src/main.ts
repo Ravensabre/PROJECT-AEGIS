@@ -309,6 +309,93 @@ function makeIsland(name: string, x: number, z: number, radius: number) {
   return island;
 }
 
+type CityTile = "tower" | "midrise" | "lowrise" | "park" | "plaza";
+
+function generateCityWFC(
+  random: () => number,
+  style: "dense" | "harbor" | "hills" | "future",
+  blockSize: number
+): CityTile[][] {
+  const size = 8;
+  const all: CityTile[] = ["tower", "midrise", "lowrise", "park", "plaza"];
+  const compatible: Record<CityTile, CityTile[]> = {
+    tower: ["tower", "midrise", "park", "plaza"],
+    midrise: ["tower", "midrise", "lowrise", "park", "plaza"],
+    lowrise: ["midrise", "lowrise", "park", "plaza"],
+    park: all,
+    plaza: all
+  };
+  const domains: CityTile[][][] = Array.from({ length: size }, (_, gx) =>
+    Array.from({ length: size }, (_, gz) => {
+      const px = (gx - 4) * blockSize + blockSize / 2;
+      const pz = (gz - 4) * blockSize + blockSize / 2;
+      const radius = Math.hypot(px, pz);
+      if (radius < 125) return ["tower", "midrise", "park", "plaza"];
+      if (radius < 215) return style === "hills"
+        ? ["midrise", "lowrise", "park", "plaza"]
+        : ["tower", "midrise", "lowrise", "park", "plaza"];
+      return ["lowrise", "midrise", "park", "plaza"];
+    })
+  );
+
+  const neighbors = (gx: number, gz: number) =>
+    [[gx - 1, gz], [gx + 1, gz], [gx, gz - 1], [gx, gz + 1]]
+      .filter(([nx, nz]) => nx >= 0 && nx < size && nz >= 0 && nz < size) as number[][];
+
+  // Propagate each collapsed choice to its neighbors until all constraints settle.
+  const propagate = (queue: number[][]): boolean => {
+    while (queue.length) {
+      const [gx, gz] = queue.shift()!;
+      const allowed = domains[gx][gz];
+      for (const [nx, nz] of neighbors(gx, gz)) {
+        const next = domains[nx][nz].filter(tile =>
+          allowed.some(source => compatible[source].includes(tile))
+        );
+        if (!next.length) return false;
+        if (next.length !== domains[nx][nz].length) {
+          domains[nx][nz] = next;
+          queue.push([nx, nz]);
+        }
+      }
+    }
+    return true;
+  };
+
+  // Weighted minimum-entropy collapse: central districts favor towers,
+  // while outer blocks favor homes and green space.
+  let remaining = size * size;
+  while (remaining > 0) {
+    let candidates: number[][] = [];
+    let minEntropy = Infinity;
+    for (let gx = 0; gx < size; gx++) for (let gz = 0; gz < size; gz++) {
+      const count = domains[gx][gz].length;
+      if (count > 1 && count < minEntropy) { minEntropy = count; candidates = [[gx, gz]]; }
+      else if (count > 1 && count === minEntropy) candidates.push([gx, gz]);
+    }
+    if (!candidates.length) break;
+    const [gx, gz] = candidates[Math.floor(random() * candidates.length)];
+    const options = domains[gx][gz];
+    const px = (gx - 4) * blockSize + blockSize / 2;
+    const pz = (gz - 4) * blockSize + blockSize / 2;
+    const radius = Math.hypot(px, pz);
+    const weights: Record<CityTile, number> = {
+      tower: radius < 125 ? (style === "future" || style === "dense" ? 6 : 3) : 1,
+      midrise: radius < 215 ? 5 : 2,
+      lowrise: radius >= 215 ? 6 : 2,
+      park: radius >= 215 ? 3 : 2,
+      plaza: radius < 160 ? 4 : 2
+    };
+    const total = options.reduce((sum, tile) => sum + weights[tile], 0);
+    let roll = random() * total;
+    let selected = options[0];
+    for (const tile of options) { roll -= weights[tile]; if (roll <= 0) { selected = tile; break; } }
+    domains[gx][gz] = [selected];
+    remaining--;
+    if (!propagate([[gx, gz]])) domains[gx][gz] = ["park"];
+  }
+  return domains.map(column => column.map(domain => domain[0] ?? "park"));
+}
+
 function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" | "hills" | "future") {
   // Larger landmass gives each city room for a true downtown, midtown and outer ring.
   const radius = 420;
@@ -347,6 +434,8 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
   const windowDummy = new THREE.Object3D();
   const coolWindowMatrices: THREE.Matrix4[] = [];
   const warmWindowMatrices: THREE.Matrix4[] = [];
+  const cityTiles = generateCityWFC(random, style, blockSize);
+
 
   // Buildings occupy broad parcels inside three deliberately different districts.
   for (let gx = -4; gx <= 3; gx++) {
@@ -355,15 +444,40 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
       const bz = gz * blockSize + blockSize / 2 + (random() - 0.5) * 12;
       const districtRadius = Math.hypot(bx, bz);
       if (districtRadius < 62 || districtRadius > 278) continue;
-      // Leave occasional full parcels open for pocket parks and public squares.
-      if (districtRadius > 220 && random() < 0.24) continue;
-      const width = 30 + random() * 12;
-      const depth = 30 + random() * 12;
-      let height = districtRadius < 125 ? 145 + random() * 100 : districtRadius < 215 ? 72 + random() * 62 : 28 + random() * 30;
+      const tile = cityTiles[gx + 4][gz + 4];
+      if (tile === "park" || tile === "plaza") {
+        const size = tile === "plaza" ? 18 : 23;
+        const green = new THREE.Mesh(new THREE.CylinderGeometry(size, size, 0.45, 20), tile === "park" ? materials.green : materials.concrete);
+        green.position.set(bx, baseY + 0.2, bz);
+        island.add(green);
+        if (tile === "plaza") {
+          for (let p = 0; p < 4; p++) {
+            const tree = new THREE.Mesh(new THREE.SphereGeometry(3.2, 8, 7), materials.green);
+            tree.position.set(bx + (p % 2 ? 1 : -1) * 13, baseY + 5, bz + (p < 2 ? -13 : 13));
+            island.add(tree);
+          }
+        }
+        continue;
+      }
+      if (tile === "lowrise") {
+        for (let house = 0; house < 3; house++) {
+          const hx = bx + (house - 1) * 20;
+          const hz = bz + (house % 2 ? 7 : -7);
+          const hw = 12 + random() * 3, hd = 12 + random() * 3, hh = 9 + random() * 4;
+          addBox(island, hx, baseY, hz, hw, hh, hd, random() > 0.5 ? materials.concrete : materials.sand);
+          addBox(island, hx, baseY + hh, hz, hw * 1.08, 2.2, hd * 1.08, materials.dark);
+          addBox(island, hx, baseY, hz + hd * 0.65, hw * 0.65, 0.3, 6, materials.road);
+        }
+        continue;
+      }
+      const width = tile === "tower" ? 34 + random() * 10 : 29 + random() * 9;
+      const depth = tile === "tower" ? 34 + random() * 10 : 29 + random() * 9;
+      let height = tile === "tower" ? 150 + random() * 100 : 70 + random() * 65;
       if (style === "dense") height += districtRadius < 180 ? 65 : 18;
       if (style === "harbor") height += districtRadius < 210 ? 42 : 12;
       if (style === "hills") height *= 0.72;
       if (style === "future") height += districtRadius < 210 ? 78 : 25;
+      if (tile === "midrise") height *= 0.68;
       const facadeMaterial = random() > 0.45 ? materials.glass : materials.concrete;
       // Main structural mass is also the collision volume.
       addBox(island, bx, baseY, bz, width, height, depth, facadeMaterial);
@@ -438,33 +552,7 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
     warmWindows.castShadow = false; warmWindows.receiveShadow = true; island.add(warmWindows);
   }
 
-  // Low-rise residential neighborhoods form a broad outer ring beyond midtown.
-  for (let row = -4; row <= 3; row++) {
-    for (let col = -4; col <= 3; col++) {
-      const hx = col * blockSize + blockSize / 2 + (random() - 0.5) * 12;
-      const hz = row * blockSize + blockSize / 2 + (random() - 0.5) * 12;
-      const houseRadius = Math.hypot(hx, hz);
-      if (houseRadius < 280 || houseRadius > 350) continue;
-      const houseW = 13 + random() * 7;
-      const houseD = 13 + random() * 7;
-      const houseH = 8 + random() * 5;
-      addBox(island, hx, baseY, hz, houseW, houseH, houseD, random() > 0.5 ? materials.concrete : materials.sand);
-      addBox(island, hx, baseY + houseH, hz, houseW * 1.08, 2.2, houseD * 1.08, materials.dark);
-      // Small front porch and driveway.
-      addBox(island, hx, baseY, hz + houseD * 0.62, houseW * 0.7, 0.35, 8, materials.road);
-      // Trees in the residential yards.
-      for (const side of [-1, 1]) {
-        const tx = hx + side * (houseW * 0.8);
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.85, 5, 7), materials.gold);
-        trunk.position.set(tx, baseY + 2.5, hz + 4);
-        island.add(trunk);
-        const crown = new THREE.Mesh(new THREE.SphereGeometry(3.8, 8, 7), materials.green);
-        crown.position.set(tx, baseY + 7, hz + 4);
-        crown.castShadow = true;
-        island.add(crown);
-      }
-    }
-  }
+  // Residential blocks are now selected by the WFC grid above.
 
   // GPU-instanced foliage batches repeated suburb detail into two draw calls per district.
   const treeCount = 36;

@@ -315,20 +315,26 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
   const island = makeIsland(name, x, z, radius);
   const baseY = 5.75;
 
-  // A clipped 11-by-11 street grid. Every road and sidewalk stops before the coast.
+  // Clean grid: streets meet at intersections; sidewalks stop before cross streets.
   const blockSize = 88;
   const roadLimit = 350;
-  for (let lane = -4; lane <= 4; lane++) {
+  const laneMin = -4;
+  const laneMax = 4;
+  const roadWidth = 12;
+  for (let lane = laneMin; lane <= laneMax; lane++) {
     const offset = lane * blockSize;
     if (Math.abs(offset) > roadLimit - 20) continue;
     const halfLength = Math.sqrt(Math.max(0, roadLimit * roadLimit - offset * offset));
-    const roadWidth = lane === 0 ? 19 : 12;
     addBox(island, offset, baseY, 0, roadWidth, 0.16, halfLength * 2, materials.road);
     addBox(island, 0, baseY, offset, halfLength * 2, 0.16, roadWidth, materials.road);
-    for (const side of [-1, 1]) {
-      const sidewalkOffset = roadWidth / 2 + 3.2;
-      addBox(island, offset + side * sidewalkOffset, baseY + 0.08, 0, 3.2, 0.18, halfLength * 2, materials.concrete);
-      addBox(island, 0, baseY + 0.08, offset + side * sidewalkOffset, halfLength * 2, 0.18, 3.2, materials.concrete);
+    for (let block = laneMin; block < laneMax; block++) {
+      const center = (block + 0.5) * blockSize;
+      const length = blockSize - roadWidth - 2;
+      const sidewalk = roadWidth / 2 + 2.2;
+      addBox(island, offset + sidewalk, baseY + 0.08, center, 2.2, 0.18, length, materials.concrete);
+      addBox(island, offset - sidewalk, baseY + 0.08, center, 2.2, 0.18, length, materials.concrete);
+      addBox(island, center, baseY + 0.08, offset + sidewalk, length, 0.18, 2.2, materials.concrete);
+      addBox(island, center, baseY + 0.08, offset - sidewalk, length, 0.18, 2.2, materials.concrete);
     }
   }
 

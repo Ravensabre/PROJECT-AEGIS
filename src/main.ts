@@ -15,7 +15,7 @@ scene.background = new THREE.Color(0x8bb7d0);
 scene.fog = new THREE.Fog(0x8bb7d0, 1700, 5200);
 
 const camera = new THREE.PerspectiveCamera(76, window.innerWidth / window.innerHeight, 0.1, 10000);
-camera.position.set(0, 26, 105);
+camera.position.set(0, 20, 0); // Replaced by the selected spawn location before play begins.
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -741,7 +741,7 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
 }
 
 // The AEGIS estate sits on its own central island.
-const estate = makeIsland("AEGIS ESTATE", 0, 0, 210);
+const estate = makeIsland("AEGIS ESTATE", 0, -900, 210);
 addBox(estate, 0, 5.75, -42, 62, 22, 34, materials.concrete);
 addBox(estate, 0, 27.75, -42, 66, 2, 38, materials.dark);
 addBox(estate, -9, 10, -24, 20, 13, 2, materials.glass);
@@ -1053,6 +1053,35 @@ const attitudeStateEl = document.querySelector<HTMLElement>("#attitude-state");
 const pitchValueEl = document.querySelector<HTMLElement>("#pitch-value");
 const bankValueEl = document.querySelector<HTMLElement>("#bank-value");
 let pointerLocked = false;
+
+type SpawnId = "estate" | "manhattan" | "hongkong" | "sanfrancisco" | "neocity" | "harbor" | "carrier";
+const spawnLocations: Record<SpawnId, { position: [number, number, number]; heading: number; mode: MovementMode }> = {
+  estate: { position: [0, 5.12 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE, (-900 + 58) * WORLD_SCALE], heading: 0, mode: "WALK" },
+  manhattan: { position: [(-265) * WORLD_SCALE, 5.12 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE, (-205 + 315) * WORLD_SCALE], heading: 0, mode: "WALK" },
+  hongkong: { position: [265 * WORLD_SCALE, 5.12 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE, (-205 + 315) * WORLD_SCALE], heading: 0, mode: "WALK" },
+  sanfrancisco: { position: [-265 * WORLD_SCALE, 5.12 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE, (225 - 315) * WORLD_SCALE], heading: Math.PI, mode: "WALK" },
+  neocity: { position: [265 * WORLD_SCALE, 5.12 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE, (225 - 315) * WORLD_SCALE], heading: Math.PI, mode: "WALK" },
+  harbor: { position: [50 * WORLD_SCALE, 5.12 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE, 590 * WORLD_SCALE], heading: Math.PI / 2, mode: "WALK" },
+  carrier: { position: [-80 * WORLD_SCALE, (210 + 11.2) * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE, (-390 - 15) * WORLD_SCALE], heading: 0, mode: "WALK" }
+};
+const spawnScreen = document.querySelector<HTMLElement>("#spawn-screen");
+document.querySelectorAll<HTMLButtonElement>("[data-spawn]").forEach(button => {
+  button.addEventListener("click", () => {
+    const id = button.dataset.spawn as SpawnId;
+    const spawn = spawnLocations[id];
+    if (!spawn) return;
+    camera.position.set(...spawn.position);
+    yaw = spawn.heading;
+    pitch = 0;
+    previousYaw = yaw;
+    bankRoll = 0;
+    velocity.set(0, 0, 0);
+    movementMode = spawn.mode;
+    grounded = true;
+    keys.clear();
+    if (spawnScreen) spawnScreen.classList.add("hidden");
+  });
+});
 window.addEventListener("keydown", (event) => {
   keys.add(event.code);
   if (event.repeat) return;

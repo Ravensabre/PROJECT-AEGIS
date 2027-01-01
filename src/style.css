@@ -91,18 +91,18 @@ canvas{display:block;width:100%;height:100%}
 .suit-panel.power-off #power-mode,.suit-panel.power-off #power-diagnostic{color:#ff6575}
 .suit-panel.power-off .aux-indicator{background:#ff4055;box-shadow:0 0 8px #ff4055}
 
-/* Aircraft-style artificial horizon */
-.attitude-indicator{position:absolute;left:50%;top:116px;transform:translateX(-50%);width:190px;padding:9px 11px 8px;z-index:2}
-.attitude-heading,.attitude-readout{display:flex;justify-content:space-between;align-items:center;color:#9ed8e8;font-size:8px;letter-spacing:.13em}
-.attitude-window{position:relative;width:126px;height:126px;margin:8px auto 7px;border:2px solid #91d9e8;border-radius:50%;overflow:hidden;background:#132c3a;box-shadow:0 0 15px #24cfff33,inset 0 0 10px #00101c}
-.attitude-scene{position:absolute;left:-48px;top:-76px;width:220px;height:280px;transform-origin:110px 140px}
-.attitude-sky{position:absolute;inset:0 0 50%;background:linear-gradient(#287da5,#75c6dc)}
-.attitude-ground{position:absolute;inset:50% 0 0;background:linear-gradient(#986c43,#4b392f)}
-.attitude-horizon-line{position:absolute;left:0;right:0;top:50%;height:2px;background:#fff4d0;box-shadow:0 0 5px #fff}
-.pitch-mark{position:absolute;left:50%;display:flex;align-items:center;gap:5px;transform:translateX(-50%);color:#f4fbff;font:7px "IBM Plex Mono",monospace;text-shadow:0 1px 3px #123}
-.pitch-mark i{display:block;width:34px;border-top:1px solid #fff}
-.pitch-10{top:36%}.pitch-20{top:22%}.pitch-minus-10{top:62%}.pitch-minus-20{top:76%}
-.attitude-aircraft{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#ffe08a;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 3px #08121b)}
-.attitude-readout{font-size:7px;color:#b4e6ef}
-@media(max-width:760px){.attitude-indicator{top:130px;left:50%;width:150px;padding:7px}.attitude-window{width:100px;height:100px}.attitude-scene{transform-origin:110px 140px;transform:scale(.9)}.attitude-aircraft{padding:0 6px}}
-@media(max-height:520px){.attitude-indicator{top:85px;left:50%;width:150px}.attitude-window{width:94px;height:94px;margin:4px auto}}
+/* Transparent projected artificial horizon: world remains visible through the symbology. */
+.attitude-indicator{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(620px,72vw);height:310px;padding:0;z-index:2;pointer-events:none;border:0;background:transparent;box-shadow:none;backdrop-filter:none;text-shadow:0 0 8px #42dfffaa}
+.attitude-heading{position:absolute;top:5px;left:50%;transform:translateX(-50%);width:220px;display:flex;justify-content:space-between;color:#a8f1ff;font-size:8px;letter-spacing:.2em;text-shadow:0 0 8px #35dfff}
+.attitude-window{position:absolute;inset:0;width:100%;height:100%;margin:0;border:0;border-radius:0;overflow:hidden;background:transparent;box-shadow:none}
+.attitude-scene{position:absolute;left:50%;top:50%;width:700px;height:500px;margin-left:-350px;margin-top:-250px;transform-origin:350px 250px}
+.attitude-sky,.attitude-ground{position:absolute;left:0;right:0;height:50%;background:transparent}
+.attitude-sky{top:0}.attitude-ground{bottom:0}
+.attitude-horizon-line{position:absolute;left:80px;right:80px;top:50%;height:1px;background:linear-gradient(90deg,transparent,#8cefff 12%,#e4fbff 50%,#8cefff 88%,transparent);box-shadow:0 0 7px #32dfff}
+.pitch-mark{position:absolute;left:50%;display:flex;align-items:center;gap:7px;transform:translateX(-50%);color:#c8f7ff;font:9px "IBM Plex Mono",monospace;text-shadow:0 0 7px #24cfff}
+.pitch-mark i{display:block;width:48px;border-top:1px solid #a6f2ff;box-shadow:0 0 5px #24cfff}
+.pitch-10{top:40%}.pitch-20{top:30%}.pitch-minus-10{top:58%}.pitch-minus-20{top:68%}
+.attitude-aircraft{position:absolute;left:50%;top:50%;width:190px;height:84px;transform:translate(-50%,-50%);overflow:visible;fill:none;stroke:#d5fbff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 5px #26dfff)}
+.attitude-readout{position:absolute;left:50%;bottom:7px;transform:translateX(-50%);width:220px;display:flex;justify-content:space-between;color:#a8f1ff;font:8px "IBM Plex Mono",monospace;letter-spacing:.12em;text-shadow:0 0 8px #35dfff}
+@media(max-width:760px){.attitude-indicator{width:88vw;height:230px;top:52%}.attitude-heading{top:0;width:180px;font-size:7px}.attitude-scene{transform-origin:350px 250px;transform:scale(.72)}.attitude-aircraft{width:150px;height:66px}.attitude-readout{bottom:0;width:180px;font-size:7px}}
+@media(max-height:520px){.attitude-indicator{height:220px;top:52%}.attitude-heading{top:0}.attitude-readout{bottom:0}}

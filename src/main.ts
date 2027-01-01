@@ -914,6 +914,24 @@ function animate() {
   if (!collidesAt(candidate)) camera.position.y = candidate.y;
   else velocity.y = 0;
 
+  const altitudeEl = document.querySelector<HTMLElement>("#altitude-value");
+  const speedEl = document.querySelector<HTMLElement>("#speed-value");
+  const headingEl = document.querySelector<HTMLElement>("#heading-value");
+  const vectorEl = document.querySelector<HTMLElement>("#vector-value");
+  const thrustEl = document.querySelector<HTMLElement>("#thrust-value");
+  const speedBar = document.querySelector<HTMLElement>("#speed-bar");
+  const positionEl = document.querySelector<HTMLElement>("#position-value");
+  const linkEl = document.querySelector<HTMLElement>("#camera-link");
+  const speedNow = velocity.length();
+  const heading = ((THREE.MathUtils.radToDeg(yaw) % 360) + 360) % 360;
+  if (altitudeEl) altitudeEl.textContent = Math.max(0, Math.round(camera.position.y)).toLocaleString();
+  if (speedEl) speedEl.textContent = Math.round(speedNow).toString();
+  if (headingEl) headingEl.textContent = `${Math.round(heading).toString().padStart(3, "0")}°`;
+  if (vectorEl) vectorEl.textContent = Math.abs(velocity.y) < 2 ? "LEVEL" : velocity.y > 0 ? "CLIMB" : "DESCENT";
+  if (thrustEl) thrustEl.textContent = keys.has("KeyE") ? "BOOST" : keys.has("ControlLeft") ? "PRECISION" : speedNow > 3 ? "CRUISE" : "IDLE";
+  if (speedBar) speedBar.style.width = `${Math.min(100, speedNow / 135 * 100)}%`;
+  if (positionEl) positionEl.textContent = `POSITION // ${Math.round(camera.position.x).toString().padStart(4,"0")} · ${Math.round(camera.position.z).toString().padStart(4,"0")}`;
+  if (linkEl) linkEl.textContent = pointerLocked ? "CONNECTED" : "STANDBY";
   composer.render();
 }
 animate();

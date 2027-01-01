@@ -1054,34 +1054,7 @@ const pitchValueEl = document.querySelector<HTMLElement>("#pitch-value");
 const bankValueEl = document.querySelector<HTMLElement>("#bank-value");
 let pointerLocked = false;
 
-type SpawnId = "estate" | "manhattan" | "hongkong" | "sanfrancisco" | "neocity" | "harbor" | "carrier";
-const spawnLocations: Record<SpawnId, { position: [number, number, number]; heading: number; mode: MovementMode }> = {
-  estate: { position: [0, 5.12 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE, (-900 + 58) * WORLD_SCALE], heading: 0, mode: "WALK" },
-  manhattan: { position: [(-265) * WORLD_SCALE, 5.12 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE, (-205 + 315) * WORLD_SCALE], heading: 0, mode: "WALK" },
-  hongkong: { position: [265 * WORLD_SCALE, 5.12 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE, (-205 + 315) * WORLD_SCALE], heading: 0, mode: "WALK" },
-  sanfrancisco: { position: [-265 * WORLD_SCALE, 5.12 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE, (225 - 315) * WORLD_SCALE], heading: Math.PI, mode: "WALK" },
-  neocity: { position: [265 * WORLD_SCALE, 5.12 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE, (225 - 315) * WORLD_SCALE], heading: Math.PI, mode: "WALK" },
-  harbor: { position: [50 * WORLD_SCALE, 5.12 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE, 590 * WORLD_SCALE], heading: Math.PI / 2, mode: "WALK" },
-  carrier: { position: [-80 * WORLD_SCALE, (210 + 11.2) * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE, (-390 - 15) * WORLD_SCALE], heading: 0, mode: "WALK" }
-};
-const spawnScreen = document.querySelector<HTMLElement>("#spawn-screen");
-document.querySelectorAll<HTMLButtonElement>("[data-spawn]").forEach(button => {
-  button.addEventListener("click", () => {
-    const id = button.dataset.spawn as SpawnId;
-    const spawn = spawnLocations[id];
-    if (!spawn) return;
-    camera.position.set(...spawn.position);
-    yaw = spawn.heading;
-    pitch = 0;
-    previousYaw = yaw;
-    bankRoll = 0;
-    velocity.set(0, 0, 0);
-    movementMode = spawn.mode;
-    grounded = true;
-    keys.clear();
-    if (spawnScreen) spawnScreen.classList.add("hidden");
-  });
-});
+
 window.addEventListener("keydown", (event) => {
   keys.add(event.code);
   if (event.repeat) return;
@@ -1112,6 +1085,35 @@ const PLAYER_RADIUS = 1.15;
 const PLAYER_HEIGHT = 2.2;
 const WORLD_SCALE = 3;
 const TERRAIN_FLOOR_CLEARANCE = 1.8;
+
+type SpawnId = "estate" | "manhattan" | "hongkong" | "sanfrancisco" | "neocity" | "harbor" | "carrier";
+const spawnLocations: Record<SpawnId, { position: [number, number, number]; heading: number; mode: MovementMode }> = {
+  estate: { position: [0, 5.12 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE, (-900 + 58) * WORLD_SCALE], heading: 0, mode: "WALK" },
+  manhattan: { position: [(-265) * WORLD_SCALE, 5.12 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE, (-205 + 315) * WORLD_SCALE], heading: 0, mode: "WALK" },
+  hongkong: { position: [265 * WORLD_SCALE, 5.12 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE, (-205 + 315) * WORLD_SCALE], heading: 0, mode: "WALK" },
+  sanfrancisco: { position: [-265 * WORLD_SCALE, 5.12 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE, (225 - 315) * WORLD_SCALE], heading: Math.PI, mode: "WALK" },
+  neocity: { position: [265 * WORLD_SCALE, 5.12 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE, (225 - 315) * WORLD_SCALE], heading: Math.PI, mode: "WALK" },
+  harbor: { position: [50 * WORLD_SCALE, 5.12 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE, 590 * WORLD_SCALE], heading: Math.PI / 2, mode: "WALK" },
+  carrier: { position: [-80 * WORLD_SCALE, (210 + 11.2) * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE, (-390 - 15) * WORLD_SCALE], heading: 0, mode: "WALK" }
+};
+const spawnScreen = document.querySelector<HTMLElement>("#spawn-screen");
+document.querySelectorAll<HTMLButtonElement>("[data-spawn]").forEach(button => {
+  button.addEventListener("click", () => {
+    const id = button.dataset.spawn as SpawnId;
+    const spawn = spawnLocations[id];
+    if (!spawn) return;
+    camera.position.set(...spawn.position);
+    yaw = spawn.heading;
+    pitch = 0;
+    previousYaw = yaw;
+    bankRoll = 0;
+    velocity.set(0, 0, 0);
+    movementMode = spawn.mode;
+    grounded = true;
+    keys.clear();
+    if (spawnScreen) spawnScreen.classList.add("hidden");
+  });
+});
 
 function getElevatedRoadFloor(_position: THREE.Vector3): number | null {
   return null;

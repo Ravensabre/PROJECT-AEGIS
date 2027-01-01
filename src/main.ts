@@ -317,42 +317,47 @@ function generateCityWFC(
   blockSize: number
 ): CityTile[][] {
   const size = 8;
-  const all: CityTile[] = ["tower", "midrise", "lowrise", "park", "plaza"];
   const compatible: Record<CityTile, CityTile[]> = {
-    tower: ["tower", "midrise", "park", "plaza"],
+    tower: ["tower", "midrise", "plaza"],
     midrise: ["tower", "midrise", "lowrise", "park", "plaza"],
     lowrise: ["midrise", "lowrise", "park", "plaza"],
-    park: all,
-    plaza: all
+    park: ["midrise", "lowrise", "park", "plaza"],
+    plaza: ["tower", "midrise", "lowrise", "park", "plaza"]
   };
   const domains: CityTile[][][] = Array.from({ length: size }, (_, gx) =>
     Array.from({ length: size }, (_, gz) => {
       const px = (gx - 4) * blockSize + blockSize / 2;
       const pz = (gz - 4) * blockSize + blockSize / 2;
       const radius = Math.hypot(px, pz);
-      if (radius < 125) return ["tower", "midrise", "park", "plaza"];
-      if (radius < 215) return style === "hills"
-        ? ["midrise", "lowrise", "park", "plaza"]
-        : ["tower", "midrise", "lowrise", "park", "plaza"];
-      return ["lowrise", "midrise", "park", "plaza"];
+      if (radius < 125) {
+        return style === "hills"
+          ? ["midrise", "lowrise", "plaza"]
+          : ["tower", "midrise", "plaza"];
+      }
+      if (radius < 215) {
+        return style === "hills"
+          ? ["midrise", "lowrise", "park", "plaza"]
+          : ["tower", "midrise", "lowrise", "park", "plaza"];
+      }
+      return ["midrise", "lowrise", "park", "plaza"];
     })
   );
 
-  const neighbors = (gx: number, gz: number) =>
+  const neighbors = (gx: number, gz: number): number[][] =>
     [[gx - 1, gz], [gx + 1, gz], [gx, gz - 1], [gx, gz + 1]]
       .filter(([nx, nz]) => nx >= 0 && nx < size && nz >= 0 && nz < size) as number[][];
 
-  // Propagate each collapsed choice to its neighbors until all constraints settle.
   const propagate = (queue: number[][]): boolean => {
     while (queue.length) {
       const [gx, gz] = queue.shift()!;
-      const allowed = domains[gx][gz];
+      const source = domains[gx][gz];
       for (const [nx, nz] of neighbors(gx, gz)) {
-        const next = domains[nx][nz].filter(tile =>
-          allowed.some(source => compatible[source].includes(tile))
+        const before = domains[nx][nz];
+        const next = before.filter(candidate =>
+          source.some(tile => compatible[tile].includes(candidate))
         );
         if (!next.length) return false;
-        if (next.length !== domains[nx][nz].length) {
+        if (next.length !== before.length) {
           domains[nx][nz] = next;
           queue.push([nx, nz]);
         }
@@ -361,39 +366,52 @@ function generateCityWFC(
     return true;
   };
 
-  // Weighted minimum-entropy collapse: central districts favor towers,
-  // while outer blocks favor homes and green space.
-  let remaining = size * size;
-  while (remaining > 0) {
+  // Continue until every block is collapsed. Propagation may collapse many
+  // neighbors at once, so a separate countdown would leave uncollapsed blocks.
+  while (true) {
     let candidates: number[][] = [];
     let minEntropy = Infinity;
-    for (let gx = 0; gx < size; gx++) for (let gz = 0; gz < size; gz++) {
-      const count = domains[gx][gz].length;
-      if (count > 1 && count < minEntropy) { minEntropy = count; candidates = [[gx, gz]]; }
-      else if (count > 1 && count === minEntropy) candidates.push([gx, gz]);
+    for (let gx = 0; gx < size; gx++) {
+      for (let gz = 0; gz < size; gz++) {
+        const count = domains[gx][gz].length;
+        if (count > 1 && count < minEntropy) {
+          minEntropy = count;
+          candidates = [[gx, gz]];
+        } else if (count > 1 && count === minEntropy) {
+          candidates.push([gx, gz]);
+        }
+      }
     }
     if (!candidates.length) break;
+
     const [gx, gz] = candidates[Math.floor(random() * candidates.length)];
     const options = domains[gx][gz];
     const px = (gx - 4) * blockSize + blockSize / 2;
     const pz = (gz - 4) * blockSize + blockSize / 2;
     const radius = Math.hypot(px, pz);
     const weights: Record<CityTile, number> = {
-      tower: radius < 125 ? (style === "future" || style === "dense" ? 6 : 3) : 1,
-      midrise: radius < 215 ? 5 : 2,
-      lowrise: radius >= 215 ? 6 : 2,
-      park: radius >= 215 ? 3 : 2,
-      plaza: radius < 160 ? 4 : 2
+      tower: style === "dense" || style === "future" ? 7 : 4,
+      midrise: radius < 215 ? 8 : 5,
+      lowrise: style === "hills" || radius >= 215 ? 8 : 3,
+      park: radius >= 215 ? 1.2 : 0.65,
+      plaza: radius < 160 ? 2 : 1
     };
     const total = options.reduce((sum, tile) => sum + weights[tile], 0);
     let roll = random() * total;
     let selected = options[0];
-    for (const tile of options) { roll -= weights[tile]; if (roll <= 0) { selected = tile; break; } }
+    for (const tile of options) {
+      roll -= weights[tile];
+      if (roll <= 0) { selected = tile; break; }
+    }
     domains[gx][gz] = [selected];
-    remaining--;
-    if (!propagate([[gx, gz]])) domains[gx][gz] = ["park"];
+    if (!propagate([[gx, gz]])) {
+      // Midrise is the neutral transition tile and avoids blank fallback blocks.
+      domains[gx][gz] = ["midrise"];
+      propagate([[gx, gz]]);
+    }
   }
-  return domains.map(column => column.map(domain => domain[0] ?? "park"));
+
+  return domains.map(column => column.map(domain => domain[0] ?? "midrise"));
 }
 
 function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" | "hills" | "future") {
@@ -446,44 +464,74 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
       if (districtRadius < 62 || districtRadius > 278) continue;
       const tile = cityTiles[gx + 4][gz + 4];
       if (tile === "park" || tile === "plaza") {
-        const size = tile === "plaza" ? 18 : 23;
-        const green = new THREE.Mesh(new THREE.CylinderGeometry(size, size, 0.45, 20), tile === "park" ? materials.green : materials.concrete);
-        green.position.set(bx, baseY + 0.2, bz);
-        island.add(green);
-        if (tile === "plaza") {
-          for (let p = 0; p < 4; p++) {
-            const tree = new THREE.Mesh(new THREE.SphereGeometry(3.2, 8, 7), materials.green);
-            tree.position.set(bx + (p % 2 ? 1 : -1) * 13, baseY + 5, bz + (p < 2 ? -13 : 13));
-            island.add(tree);
+        // Parks and plazas use varied rectangular footprints instead of identical circles.
+        const parkW = 34 + random() * 12;
+        const parkD = 30 + random() * 14;
+        const parkBase = new THREE.Mesh(
+          new THREE.BoxGeometry(parkW, 0.55, parkD),
+          tile === "park" ? materials.green : materials.concrete
+        );
+        parkBase.position.set(bx, baseY + 0.25, bz);
+        island.add(parkBase);
+        if (tile === "park") {
+          const treeCount = 2 + Math.floor(random() * 3);
+          for (let p = 0; p < treeCount; p++) {
+            const tx = bx + (random() - 0.5) * (parkW - 10);
+            const tz = bz + (random() - 0.5) * (parkD - 10);
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.85, 4.5, 7), materials.gold);
+            trunk.position.set(tx, baseY + 2.5, tz);
+            const crown = new THREE.Mesh(new THREE.SphereGeometry(3.2 + random(), 8, 7), materials.green);
+            crown.position.set(tx, baseY + 6, tz);
+            island.add(trunk, crown);
           }
+        } else {
+          // Small civic square with an offset planted strip, not a repeated round island.
+          addBox(island, bx - parkW * 0.22, baseY + 0.35, bz, 3, 0.2, parkD * 0.72, materials.green);
         }
         continue;
       }
       if (tile === "lowrise") {
-        for (let house = 0; house < 3; house++) {
-          const hx = bx + (house - 1) * 20;
-          const hz = bz + (house % 2 ? 7 : -7);
-          const hw = 12 + random() * 3, hd = 12 + random() * 3, hh = 9 + random() * 4;
-          addBox(island, hx, baseY, hz, hw, hh, hd, random() > 0.5 ? materials.concrete : materials.sand);
-          addBox(island, hx, baseY + hh, hz, hw * 1.08, 2.2, hd * 1.08, materials.dark);
-          addBox(island, hx, baseY, hz + hd * 0.65, hw * 0.65, 0.3, 6, materials.road);
+        const count = style === "hills" ? 4 : 2 + Math.floor(random() * 2);
+        for (let house = 0; house < count; house++) {
+          const spread = count === 4 ? 16 : 22;
+          const hx = bx + (house - (count - 1) / 2) * spread + (random() - 0.5) * 4;
+          const hz = bz + (random() - 0.5) * 12;
+          const hw = style === "harbor" ? 14 + random() * 5 : 15 + random() * 5;
+          const hd = 14 + random() * 6;
+          const hh = style === "hills" ? 12 + random() * 13 : style === "harbor" ? 22 + random() * 18 : 16 + random() * 22;
+          const houseMat = style === "hills" ? (random() > 0.5 ? materials.sand : materials.concrete) : materials.concrete;
+          addBox(island, hx, baseY, hz, hw, hh, hd, houseMat);
+          if (style === "hills") {
+            const roof = new THREE.Mesh(new THREE.ConeGeometry(hw * 0.72, 7, 4), materials.dark);
+            roof.position.set(hx, baseY + hh + 3.5, hz);
+            roof.rotation.y = Math.PI / 4;
+            island.add(roof);
+          } else {
+            addBox(island, hx, baseY + hh, hz, hw * 0.92, 2.2, hd * 0.92, materials.dark);
+          }
         }
         continue;
       }
-      const width = tile === "tower" ? 34 + random() * 10 : 29 + random() * 9;
-      const depth = tile === "tower" ? 34 + random() * 10 : 29 + random() * 9;
-      let height = tile === "tower" ? 150 + random() * 100 : 70 + random() * 65;
-      if (style === "dense") height += districtRadius < 180 ? 65 : 18;
-      if (style === "harbor") height += districtRadius < 210 ? 42 : 12;
-      if (style === "hills") height *= 0.72;
-      if (style === "future") height += districtRadius < 210 ? 78 : 25;
-      if (tile === "midrise") height *= 0.68;
+      // Each city gets a different architectural massing language.
+      const width = style === "harbor"
+        ? (tile === "tower" ? 25 + random() * 12 : 30 + random() * 10)
+        : style === "future"
+          ? 32 + random() * 16
+          : style === "hills" ? 27 + random() * 10 : 30 + random() * 14;
+      const depth = style === "harbor" ? 24 + random() * 13 : 28 + random() * 13;
+      let height = tile === "tower" ? 155 + random() * 125 : 78 + random() * 72;
+      if (style === "dense") height += districtRadius < 180 ? 75 : 24;
+      if (style === "harbor") height += districtRadius < 210 ? 58 : 20;
+      if (style === "hills") height *= 0.62;
+      if (style === "future") height += districtRadius < 210 ? 92 : 34;
+      if (tile === "midrise") height *= style === "future" ? 0.78 : 0.68;
+      if (style === "harbor") height *= 1.08;
       const facadeMaterial = random() > 0.45 ? materials.glass : materials.concrete;
       // Main structural mass is also the collision volume.
       addBox(island, bx, baseY, bz, width, height, depth, facadeMaterial);
 
       // Give every tower a designed silhouette instead of a plain flat roof.
-      const profile = Math.floor(random() * 4);
+      const profile = Math.floor(random() * (style === "future" ? 6 : style === "harbor" ? 5 : 4));
       if (profile === 0) {
         // Stepped crown with two progressively smaller upper floors.
         addBox(island, bx, baseY + height, bz, width * 0.78, 7, depth * 0.78, materials.dark);
@@ -504,9 +552,17 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
         addBox(island, bx - width * 0.28, baseY + height, bz, width * 0.34, 8, depth * 0.82, materials.dark);
         addBox(island, bx + width * 0.28, baseY + height, bz, width * 0.34, 8, depth * 0.82, materials.dark);
         addBox(island, bx, baseY + height + 8, bz, width * 0.28, 12, depth * 0.3, materials.cyan);
-      } else {
+      } else if (profile === 3) {
         // Offset penthouse creates an asymmetrical roofline.
         addBox(island, bx + width * 0.16, baseY + height, bz - depth * 0.12, width * 0.48, 13, depth * 0.55, materials.dark);
+      } else if (profile === 4) {
+        // Harbor towers use a narrow stepped crown with a lantern-like top.
+        addBox(island, bx, baseY + height, bz, width * 0.72, 12, depth * 0.72, materials.dark);
+        addBox(island, bx, baseY + height + 12, bz, width * 0.38, 16, depth * 0.38, materials.cyan);
+      } else {
+        // Neo City gets an asymmetric luminous crown and antenna mast.
+        addBox(island, bx - width * 0.12, baseY + height, bz, width * 0.62, 8, depth * 0.62, materials.cyan);
+        addBox(island, bx - width * 0.12, baseY + height + 8, bz, 2, 22, 2, materials.cyan);
       }
 
       // Facade fins and a recessed-looking entrance podium add depth.

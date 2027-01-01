@@ -311,15 +311,16 @@ function makeIsland(name: string, x: number, z: number, radius: number) {
 
 function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" | "hills" | "future") {
   // Larger landmass gives each city room for a true downtown, midtown and outer ring.
-  const radius = 520;
+  const radius = 420;
   const island = makeIsland(name, x, z, radius);
   const baseY = 5.75;
 
   // A clipped 11-by-11 street grid. Every road and sidewalk stops before the coast.
   const blockSize = 88;
-  const roadLimit = 438;
-  for (let lane = -5; lane <= 5; lane++) {
+  const roadLimit = 350;
+  for (let lane = -4; lane <= 4; lane++) {
     const offset = lane * blockSize;
+    if (Math.abs(offset) > roadLimit - 20) continue;
     const halfLength = Math.sqrt(Math.max(0, roadLimit * roadLimit - offset * offset));
     const roadWidth = lane === 0 ? 19 : 12;
     addBox(island, offset, baseY, 0, roadWidth, 0.16, halfLength * 2, materials.road);
@@ -342,18 +343,18 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
   const warmWindowMatrices: THREE.Matrix4[] = [];
 
   // Buildings occupy broad parcels inside three deliberately different districts.
-  for (let gx = -5; gx <= 4; gx++) {
-    for (let gz = -5; gz <= 4; gz++) {
+  for (let gx = -4; gx <= 3; gx++) {
+    for (let gz = -4; gz <= 3; gz++) {
       const bx = gx * blockSize + blockSize / 2 + (random() - 0.5) * 12;
       const bz = gz * blockSize + blockSize / 2 + (random() - 0.5) * 12;
       const districtRadius = Math.hypot(bx, bz);
-      if (districtRadius < 62 || districtRadius > 352) continue;
+      if (districtRadius < 62 || districtRadius > 278) continue;
       // Leave occasional full parcels open for pocket parks and public squares.
-      if (districtRadius > 245 && random() < 0.24) continue;
+      if (districtRadius > 220 && random() < 0.24) continue;
       const width = 30 + random() * 12;
       const depth = 30 + random() * 12;
-      let height = districtRadius < 145 ? 145 + random() * 100 : districtRadius < 270 ? 72 + random() * 62 : 28 + random() * 30;
-      if (style === "dense") height += districtRadius < 210 ? 65 : 18;
+      let height = districtRadius < 125 ? 145 + random() * 100 : districtRadius < 215 ? 72 + random() * 62 : 28 + random() * 30;
+      if (style === "dense") height += districtRadius < 180 ? 65 : 18;
       if (style === "harbor") height += districtRadius < 210 ? 42 : 12;
       if (style === "hills") height *= 0.72;
       if (style === "future") height += districtRadius < 210 ? 78 : 25;
@@ -432,12 +433,12 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
   }
 
   // Low-rise residential neighborhoods form a broad outer ring beyond midtown.
-  for (let row = -5; row <= 4; row++) {
-    for (let col = -5; col <= 4; col++) {
+  for (let row = -4; row <= 3; row++) {
+    for (let col = -4; col <= 3; col++) {
       const hx = col * blockSize + blockSize / 2 + (random() - 0.5) * 12;
       const hz = row * blockSize + blockSize / 2 + (random() - 0.5) * 12;
       const houseRadius = Math.hypot(hx, hz);
-      if (houseRadius < 350 || houseRadius > 430) continue;
+      if (houseRadius < 280 || houseRadius > 350) continue;
       const houseW = 13 + random() * 7;
       const houseD = 13 + random() * 7;
       const houseH = 8 + random() * 5;
@@ -466,7 +467,7 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
   const treeDummy = new THREE.Object3D();
   for (let i = 0; i < treeCount; i++) {
     const angle = (i / treeCount) * Math.PI * 2;
-    const radius = 285 + random() * 125;
+    const radius = 220 + random() * 100;
     const tx = Math.cos(angle) * radius, tz = Math.sin(angle) * radius;
     treeDummy.position.set(tx, baseY + 2.5, tz); treeDummy.scale.setScalar(1); treeDummy.updateMatrix(); trunks.setMatrixAt(i, treeDummy.matrix);
     treeDummy.position.set(tx, baseY + 7, tz); treeDummy.scale.setScalar(0.8 + random() * 0.55); treeDummy.updateMatrix(); crowns.setMatrixAt(i, treeDummy.matrix);
@@ -479,7 +480,7 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
   // Small green spaces and waterfront details.
   for (let i = 0; i < 9; i++) {
     const angle = random() * Math.PI * 2;
-    const distance = 105 + random() * 310;
+    const distance = 85 + random() * 245;
     const px = Math.cos(angle) * distance;
     const pz = Math.sin(angle) * distance;
     if (Math.hypot(px, pz) < 32) continue;
@@ -489,7 +490,7 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
   }
 
   // Streetlights around the central avenues.
-  for (let i = -5; i <= 5; i++) {
+  for (let i = -4; i <= 4; i++) {
     for (const side of [-1, 1]) {
       const lampX = i * blockSize + side * 15;
       const lampZ = 15 * side;

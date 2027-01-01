@@ -897,7 +897,6 @@ let suitIntegrity = 100;
 let suitPower = 100;
 let auxiliaryPower = 35;
 let flightPowerState: "PRIMARY" | "AUXILIARY" | "OFF" = "PRIMARY";
-let freeFall = false;
   const altitudeEl = document.querySelector<HTMLElement>("#altitude-value");
   const speedEl = document.querySelector<HTMLElement>("#speed-value");
   const headingEl = document.querySelector<HTMLElement>("#heading-value");

@@ -700,9 +700,8 @@ for (const z of [-25, 25]) {
   addBox(goldenGate, 5, 8, z, 4, 112, 4, materials.gold, false);
 }
 const mainCablePoints = [
-  new THREE.Vector3(-380, 120, -25), new THREE.Vector3(-190, 120, -25),
-  new THREE.Vector3(0, 27, -25), new THREE.Vector3(190, 120, -25),
-  new THREE.Vector3(380, 120, -25)
+  new THREE.Vector3(-380, 27, -25), new THREE.Vector3(0, 120, -25),
+  new THREE.Vector3(380, 27, -25)
 ];
 const cableCurve = new THREE.CatmullRomCurve3(mainCablePoints);
 const mainCable = new THREE.Mesh(new THREE.TubeGeometry(cableCurve, 100, 1.35, 8, false), materials.gold);
@@ -715,7 +714,7 @@ for (const zSide of [-25, 25]) {
 }
 for (let x = -360; x <= 360; x += 18) {
   const t = Math.abs(x) / 380;
-  const y = 120 - 93 * Math.sin((1 - t) * Math.PI / 2);
+  const y = 27 + 93 * Math.sin((1 - t) * Math.PI / 2);
   for (const z of [-25, 25]) {
     const hanger = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, Math.max(2, y - 12), 6), materials.gold);
     hanger.position.set(x, (y + 12) / 2, z);
@@ -728,6 +727,7 @@ for (let x = -360; x <= 360; x += 30) {
 addLabel("GOLDEN GATE BRIDGE", -86, 92, 432);
 
 // Elevated intercity highways link the estate with all four city districts.
+const elevatedRoadSegments: { a: THREE.Vector3; b: THREE.Vector3; halfWidth: number; topY: number }[] = [];
 function addHighway(name: string, points: THREE.Vector3[]) {
   const roadGroup = new THREE.Group();
   world.add(roadGroup);
@@ -736,6 +736,7 @@ function addHighway(name: string, points: THREE.Vector3[]) {
     const mid = a.clone().add(b).multiplyScalar(0.5);
     const delta = b.clone().sub(a);
     const length = delta.length();
+    elevatedRoadSegments.push({ a: a.clone(), b: b.clone(), halfWidth: 9, topY: mid.y + 2.2 });
     const segment = addBox(roadGroup, mid.x, mid.y, mid.z, 18, 2.2, length, materials.road);
     segment.rotation.y = Math.atan2(delta.x, delta.z);
 
@@ -1030,6 +1031,23 @@ function isOverBridgeDeck(position: THREE.Vector3): boolean {
     Math.abs(bridgeFloorProbe.z) <= 34 * 1.6 / 2;
 }
 
+function getElevatedRoadFloor(position: THREE.Vector3): number | null {
+  const px = position.x / WORLD_SCALE;
+  const pz = position.z / WORLD_SCALE;
+  for (const segment of elevatedRoadSegments) {
+    const ax = segment.a.x, az = segment.a.z;
+    const dx = segment.b.x - ax, dz = segment.b.z - az;
+    const lengthSq = dx * dx + dz * dz;
+    const t = lengthSq > 0 ? THREE.MathUtils.clamp(((px - ax) * dx + (pz - az) * dz) / lengthSq, 0, 1) : 0;
+    const closestX = ax + dx * t;
+    const closestZ = az + dz * t;
+    if (Math.hypot(px - closestX, pz - closestZ) <= segment.halfWidth) {
+      return segment.topY * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE;
+    }
+  }
+  return null;
+}
+
 function isOverLand(position: THREE.Vector3): boolean {
   // Convert the player position back into the unscaled world-group coordinates.
   const localX = position.x / WORLD_SCALE;
@@ -1163,11 +1181,14 @@ function animate() {
   candidate.y += velocity.y * dt;
   const landFloor = 5.12 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE;
   const bridgeDeckFloor = 9.5 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE;
+  const highwayFloor = getElevatedRoadFloor(candidate);
   const terrainFloor = isOverBridgeDeck(candidate)
     ? bridgeDeckFloor
-    : isOverLand(candidate)
-      ? landFloor
-      : 17.5;
+    : highwayFloor !== null
+      ? highwayFloor
+      : isOverLand(candidate)
+        ? landFloor
+        : 17.5;
   const reachedGround = candidate.y <= terrainFloor;
   if (reachedGround) {
     candidate.y = terrainFloor;

@@ -605,9 +605,84 @@ makeCity("HONG KONG", 265, -205, "harbor");
 makeCity("SAN FRANCISCO", -265, 225, "hills");
 makeCity("NEO CITY", 265, 225, "future");
 
-// Golden Gate-inspired suspension bridge crosses the harbor directly ahead of the estate.
+// A dedicated harbor island sits southeast of San Francisco, with a sheltered
+// marina, working piers, waterfront warehouses, and a road loop.
+const harborIsland = makeIsland("AEGIS HARBOR", 50, 590, 180);
+const harborY = 5.75;
+
+// A broad waterfront promenade and a loop road leave clear space between blocks.
+addBox(harborIsland, 12, harborY, 4, 12, 0.16, 220, materials.road);
+addBox(harborIsland, -12, harborY, 4, 12, 0.16, 220, materials.road);
+addBox(harborIsland, 0, harborY, -92, 210, 0.16, 10, materials.road);
+addBox(harborIsland, 0, harborY, 98, 210, 0.16, 10, materials.road);
+addBox(harborIsland, 82, harborY, 0, 10, 0.16, 190, materials.road);
+
+// Quayside retaining walls and a long public waterfront deck.
+addBox(harborIsland, 104, 2.8, 0, 5, 5.2, 188, materials.concrete);
+addBox(harborIsland, 111, 5.35, 0, 24, 0.7, 188, materials.concrete);
+addBox(harborIsland, 112, 5.72, 0, 2, 0.18, 184, materials.gold);
+
+// Three piers reach out into the water. Their decks are wide enough to explore.
+for (const z of [-62, 0, 62]) {
+  addBox(harborIsland, 151, 4.9, z, 82, 0.8, 15, materials.concrete);
+  addBox(harborIsland, 151, 5.35, z - 6.5, 82, 0.12, 0.45, materials.gold);
+  addBox(harborIsland, 151, 5.35, z + 6.5, 82, 0.12, 0.45, materials.gold);
+  for (const x of [119, 151, 183]) {
+    const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1, 2.2, 8), materials.dark);
+    bollard.position.set(x, 6.2, z - 5.8);
+    harborIsland.add(bollard);
+    const bollard2 = bollard.clone();
+    bollard2.position.z = z + 5.8;
+    harborIsland.add(bollard2);
+  }
+}
+
+// Warehouse district: varied footprints and rooflines, set back from the road.
+for (const [x, z, w, d, h] of [
+  [-65, -58, 42, 34, 18],
+  [-65, 8, 48, 38, 22],
+  [-58, 68, 38, 30, 15],
+  [12, -55, 34, 30, 16],
+  [12, 58, 36, 34, 19]
+] as const) {
+  addBox(harborIsland, x, harborY, z, w, h, d, materials.concrete);
+  addBox(harborIsland, x, harborY + h, z, w * 0.78, 3, d * 0.78, materials.dark);
+  addBox(harborIsland, x, harborY + 2, z + d / 2 + 0.3, w * 0.38, 5, 0.7, materials.cyan);
+  for (let door = -1; door <= 1; door++) {
+    addBox(harborIsland, x + door * w * 0.24, harborY + 1.2, z + d / 2 + 0.72, w * 0.13, 2.8, 0.18, materials.dark);
+  }
+}
+
+// Harbor office and control tower overlook the marina entrance.
+addBox(harborIsland, 42, harborY, -112, 30, 28, 24, materials.dark);
+addBox(harborIsland, 42, harborY + 28, -112, 24, 18, 20, materials.glass);
+addBox(harborIsland, 42, harborY + 46, -112, 28, 1.4, 24, materials.cyan);
+addLabel("HARBOR CONTROL", 92, 74, 478);
+addLabel("MARINA // PIER DISTRICT", 166, 32, 590);
+
+// Small service boats give the marina scale without blocking the pier paths.
+for (const [x, z] of [[137, -62], [137, 0], [137, 62]] as const) {
+  const boat = new THREE.Group();
+  boat.position.set(x, 4.8, z);
+  harborIsland.add(boat);
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(25, 3.2, 7), materials.dark);
+  hull.position.y = 1.2;
+  boat.add(hull);
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(8, 4.2, 5), materials.concrete);
+  cabin.position.set(-2, 4.4, 0);
+  boat.add(cabin);
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 7, 6), materials.gold);
+  mast.position.set(7, 8, 0);
+  boat.add(mast);
+}
+
+// Golden Gate-inspired suspension bridge now links San Francisco to AEGIS Harbor.
 const goldenGate = new THREE.Group();
-goldenGate.position.set(0, 0, -120);
+// The bridge is aligned with the shoreline-to-shoreline route between the
+// southeast edge of San Francisco and the northwest edge of AEGIS Harbor.
+goldenGate.position.set(-86, 0, 432);
+goldenGate.rotation.y = -Math.atan2(365, 315);
+goldenGate.scale.set(0.2, 1, 0.2);
 world.add(goldenGate);
 addBox(goldenGate, 0, 8, 0, 760, 3, 22, materials.road);
 // Bridge guardrails prevent walking or flying straight off the deck.
@@ -649,7 +724,7 @@ for (let x = -235; x <= 235; x += 18) {
 for (let x = -360; x <= 360; x += 30) {
   addBox(goldenGate, x, 11.2, 0, 0.5, 0.2, 22, materials.roadLine);
 }
-addLabel("GOLDEN GATE BRIDGE", 0, 165, -120);
+addLabel("GOLDEN GATE BRIDGE", -86, 92, 432);
 
 // Elevated intercity highways link the estate with all four city districts.
 function addHighway(name: string, points: THREE.Vector3[]) {

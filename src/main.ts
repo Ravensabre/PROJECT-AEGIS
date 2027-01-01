@@ -938,7 +938,7 @@ function animate() {
   candidate.y = Math.max(terrainFloor, Math.min(1800, candidate.y));
   if (!collidesAt(candidate)) camera.position.y = candidate.y;
   else velocity.y = 0;
-  if (reachedGround) velocity.y = 0;
+  if (reachedGround) { velocity.y = 0; freeFall = false; }
 
   const speedNow = velocity.length();
   // The fusion core is the primary flight supply. When empty, the auxiliary

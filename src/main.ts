@@ -1088,6 +1088,19 @@ function getElevatedRoadFloor(_position: THREE.Vector3): number | null {
   return null;
 }
 
+function getCarrierDeckFloor(position: THREE.Vector3): number | null {
+  // Convert the player's scaled world coordinates into the carrier's local layout.
+  const localX = position.x / WORLD_SCALE - carrier.position.x;
+  const localZ = position.z / WORLD_SCALE - carrier.position.z;
+  const halfLength = 150;
+  const halfWidth = 47;
+  if (Math.abs(localX) > halfLength - 2 || Math.abs(localZ) > halfWidth - 2) return null;
+
+  // Top of the finished runway surface, plus the player's standing offset.
+  const deckSurface = (carrier.position.y + 11.2) * WORLD_SCALE;
+  return deckSurface + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE;
+}
+
 function isOverLand(position: THREE.Vector3): boolean {
   // Convert the player position back into the unscaled world-group coordinates.
   const localX = position.x / WORLD_SCALE;
@@ -1244,7 +1257,11 @@ function animate() {
   candidate.y += velocity.y * dt;
   const landFloor = 5.12 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE;
   // All elevated bridges and skyways have been removed. Use island terrain only.
-  const terrainFloor = isOverLand(candidate) ? landFloor : 17.5;
+  const carrierFloor = getCarrierDeckFloor(candidate);
+  const carrierLanding = carrierFloor !== null && camera.position.y >= carrierFloor - 5;
+  const terrainFloor = carrierLanding
+    ? carrierFloor
+    : isOverLand(candidate) ? landFloor : 17.5;
   const reachedGround = candidate.y <= terrainFloor;
   if (reachedGround) {
     candidate.y = terrainFloor;

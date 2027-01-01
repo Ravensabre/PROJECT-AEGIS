@@ -458,10 +458,53 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
   }
 
   if (style === "dense") {
-    // Signature headquarters tower.
-    addBox(island, 0, baseY, -8, 48, 205, 48, materials.dark);
-    addBox(island, 0, baseY + 205, -8, 32, 28, 32, materials.cyan);
-    addBox(island, 0, baseY + 233, -8, 3, 38, 3, materials.gold);
+    // AEGIS Tower: a sculpted, shield-like silhouette that contrasts with
+    // the rectangular Manhattan skyline.
+    const tower = new THREE.Group();
+    tower.position.set(0, 0, -8);
+    island.add(tower);
+
+    // Wide, grounded headquarters podium.
+    addBox(tower, 0, baseY, 0, 88, 22, 82, materials.dark);
+    addBox(tower, 0, baseY + 22, 0, 72, 3, 66, materials.gold);
+    addBox(tower, 0, baseY + 25, 0, 58, 9, 54, materials.glass);
+
+    // Central glass spine and two outward-sweeping structural fins.
+    addBox(tower, 0, baseY + 34, 0, 34, 190, 34, materials.glass);
+    const leftFin = addBox(tower, -27, baseY + 34, 0, 13, 194, 20, materials.dark);
+    leftFin.rotation.z = 0.15;
+    const rightFin = addBox(tower, 27, baseY + 34, 0, 13, 194, 20, materials.dark);
+    rightFin.rotation.z = -0.15;
+
+    // Two illuminated skybridges visually lock the three structures together.
+    for (const level of [82, 148]) {
+      addBox(tower, 0, baseY + level, 0, 78, 5, 27, materials.cyan);
+      addBox(tower, 0, baseY + level + 5, 0, 62, 1.4, 19, materials.gold);
+    }
+
+    // A luminous horizontal halo marks the upper observation level.
+    const halo = new THREE.Mesh(
+      new THREE.TorusGeometry(39, 1.8, 10, 96),
+      materials.cyan
+    );
+    halo.position.set(0, baseY + 178, 0);
+    halo.rotation.x = Math.PI / 2;
+    tower.add(halo);
+
+    // Crown: three distinct spires around a bright central beacon.
+    addBox(tower, 0, baseY + 224, 0, 38, 20, 38, materials.dark);
+    addBox(tower, 0, baseY + 244, 0, 25, 5, 25, materials.cyan);
+    addBox(tower, 0, baseY + 249, 0, 3, 32, 3, materials.gold);
+    for (const side of [-1, 1]) {
+      const spire = addBox(tower, side * 19, baseY + 224, 0, 4, 34, 4, materials.gold);
+      spire.rotation.z = side * -0.18;
+    }
+
+    // Vertical illuminated accents make the tower readable at long range.
+    for (const side of [-1, 1]) {
+      addBox(tower, side * 17.8, baseY + 92, -17.3, 1.4, 112, 0.8, materials.cyan);
+    }
+
     addLabel("AEGIS TOWER", x, 330, z - 8);
   }
 

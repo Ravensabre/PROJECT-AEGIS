@@ -812,10 +812,22 @@ camera.add(suitView);
 scene.add(camera);
 
 const keys = new Set<string>();
+type MovementMode = "WALK" | "FLIGHT" | "FALL";
+let movementMode: MovementMode = "WALK";
+let grounded = false;
 let yaw = 0;
 let pitch = 0;
 let pointerLocked = false;
-window.addEventListener("keydown", (event) => keys.add(event.code));
+window.addEventListener("keydown", (event) => {
+  keys.add(event.code);
+  if (event.repeat) return;
+  if (event.code === "KeyH" && flightPowerState !== "OFF") {
+    movementMode = "FLIGHT";
+  }
+  if (event.code === "KeyG" && movementMode !== "FALL") {
+    movementMode = "WALK";
+  }
+});
 window.addEventListener("keyup", (event) => keys.delete(event.code));
 renderer.domElement.addEventListener("click", () => renderer.domElement.requestPointerLock());
 document.addEventListener("pointerlockchange", () => {
@@ -906,19 +918,57 @@ function animate() {
   camera.rotation.order = "YXZ";
   camera.rotation.y = yaw;
   camera.rotation.x = pitch;
+
+  // Power is consumed only while flight mode is engaged.
+  const boostActive = movementMode === "FLIGHT" && keys.has("KeyE");
+  if (movementMode === "FLIGHT") {
+    if (suitPower > 0) {
+      suitPower = THREE.MathUtils.clamp(suitPower - (boostActive ? 2.8 : 0.18) * dt, 0, 100);
+    } else if (auxiliaryPower > 0) {
+      auxiliaryPower = THREE.MathUtils.clamp(auxiliaryPower - (boostActive ? 4.2 : 0.35) * dt, 0, 35);
+    }
+  } else if (movementMode === "WALK" && suitPower < 100) {
+    suitPower = THREE.MathUtils.clamp(suitPower + 1.15 * dt, 0, 100);
+  }
+  flightPowerState = suitPower > 0 ? "PRIMARY" : auxiliaryPower > 0 ? "AUXILIARY" : "OFF";
+  if (movementMode === "FLIGHT" && flightPowerState === "OFF") {
+    movementMode = "FALL";
+  }
+
   direction.set(0, 0, 0);
-  if (keys.has("KeyW")) direction.z -= 1;
-  if (keys.has("KeyS")) direction.z += 1;
-  if (keys.has("KeyA")) direction.x -= 1;
-  if (keys.has("KeyD")) direction.x += 1;
-  if (keys.has("Space")) direction.y += 1;
-  if (keys.has("ShiftLeft") || keys.has("ShiftRight")) direction.y -= 1;
+  if (movementMode !== "FALL") {
+    if (keys.has("KeyW")) direction.z -= 1;
+    if (keys.has("KeyS")) direction.z += 1;
+    if (keys.has("KeyA")) direction.x -= 1;
+    if (keys.has("KeyD")) direction.x += 1;
+    if (movementMode === "FLIGHT") {
+      if (keys.has("Space")) direction.y += 1;
+      if (keys.has("ShiftLeft") || keys.has("ShiftRight")) direction.y -= 1;
+    }
+  }
   if (direction.lengthSq() > 0) direction.normalize();
   const move = direction.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
-  const speed = keys.has("ControlLeft") ? 18 : keys.has("KeyE") ? 135 : 52;
-  velocity.lerp(move.multiplyScalar(speed), 1 - Math.exp(-5 * dt));
 
-  // Resolve movement per axis so the player can slide along building walls.
+  if (movementMode === "FLIGHT") {
+    const flightSpeed = keys.has("ControlLeft") ? 18 : boostActive ? 135 : 52;
+    velocity.lerp(move.multiplyScalar(flightSpeed), 1 - Math.exp(-5 * dt));
+  } else if (movementMode === "WALK") {
+    const walkSpeed = 22;
+    const canWalk = grounded;
+    const targetX = canWalk ? move.x * walkSpeed : 0;
+    const targetZ = canWalk ? move.z * walkSpeed : 0;
+    velocity.x = THREE.MathUtils.damp(velocity.x, targetX, 7, dt);
+    velocity.z = THREE.MathUtils.damp(velocity.z, targetZ, 7, dt);
+    if (!grounded) velocity.y -= 42 * dt;
+    else velocity.y = 0;
+  } else {
+    // Complete propulsion failure: no steering, no walking, gravity only.
+    velocity.x = THREE.MathUtils.damp(velocity.x, 0, 0.45, dt);
+    velocity.z = THREE.MathUtils.damp(velocity.z, 0, 0.45, dt);
+    velocity.y -= 42 * dt;
+  }
+
+  // Resolve horizontal movement separately so walls remain solid.
   candidate.copy(camera.position);
   candidate.x += velocity.x * dt;
   if (!collidesAt(candidate)) camera.position.x = candidate.x;
@@ -935,38 +985,35 @@ function animate() {
     ? 5.12 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE
     : 17.5;
   const reachedGround = candidate.y <= terrainFloor;
-  candidate.y = Math.max(terrainFloor, Math.min(1800, candidate.y));
+  if (reachedGround) {
+    candidate.y = terrainFloor;
+    velocity.y = 0;
+  }
   if (!collidesAt(candidate)) camera.position.y = candidate.y;
   else velocity.y = 0;
-  if (reachedGround) { velocity.y = 0; freeFall = false; }
+  grounded = reachedGround || camera.position.y <= terrainFloor + 0.25;
+
+  // A fall ends only when the player reaches the ground.
+  if (movementMode === "FALL" && grounded) {
+    movementMode = "WALK";
+    velocity.set(0, 0, 0);
+  }
 
   const speedNow = velocity.length();
-  // The fusion core is the primary flight supply. When empty, the auxiliary
-  // capacitor takes over automatically. Both empty means a gravity-only descent.
-  const boostActive = keys.has("KeyE");
-  const poweredFlightLoad = speedNow > 3 ? 0.12 : 0;
-  if (suitPower > 0) {
-    const drain = (boostActive ? 2.8 : poweredFlightLoad) * dt;
-    const recharge = boostActive ? 0 : (speedNow < 3 ? 1.15 : 0.38) * dt;
-    suitPower = THREE.MathUtils.clamp(suitPower - drain + recharge, 0, 100);
-  } else if (auxiliaryPower > 0) {
-    const auxDrain = (boostActive ? 4.2 : speedNow > 3 ? 1.15 : 0.18) * dt;
-    auxiliaryPower = THREE.MathUtils.clamp(auxiliaryPower - auxDrain, 0, 35);
-  }
-  flightPowerState = suitPower > 0 ? "PRIMARY" : auxiliaryPower > 0 ? "AUXILIARY" : "OFF";
-  const powerOff = flightPowerState === "OFF";
   if (suitPanel) {
     suitPanel.classList.toggle("critical", suitIntegrity <= 35);
     suitPanel.classList.toggle("low-power", suitPower <= 20 && flightPowerState === "PRIMARY");
     suitPanel.classList.toggle("aux-active", flightPowerState === "AUXILIARY");
-    suitPanel.classList.toggle("power-off", powerOff);
+    suitPanel.classList.toggle("power-off", flightPowerState === "OFF");
   }
   if (powerValueEl) powerValueEl.textContent = `${Math.round(suitPower)}%`;
   if (powerBarEl) powerBarEl.style.width = `${suitPower}%`;
   if (auxPowerValueEl) auxPowerValueEl.textContent = `${Math.round(auxiliaryPower)}%`;
   if (auxPowerBarEl) auxPowerBarEl.style.width = `${auxiliaryPower / 35 * 100}%`;
   if (powerModeEl) powerModeEl.textContent = flightPowerState === "PRIMARY" ? "PRIMARY // FUSION CORE" : flightPowerState === "AUXILIARY" ? "AUXILIARY // CAPACITOR" : "POWER FAILURE // NO THRUST";
-  if (powerDiagnosticEl) powerDiagnosticEl.textContent = flightPowerState === "PRIMARY" ? "AUXILIARY CAPACITOR ARMED" : flightPowerState === "AUXILIARY" ? "PRIMARY OFFLINE // AUXILIARY ACTIVE" : freeFall ? "PROPULSION LOST // DESCENDING" : "POWER DEPLETED // LANDED";
+  if (powerDiagnosticEl) powerDiagnosticEl.textContent = movementMode === "FALL" ? "PROPULSION LOST // FREE FALL" : flightPowerState === "AUXILIARY" ? "PRIMARY OFFLINE // AUXILIARY ACTIVE" : flightPowerState === "OFF" ? "POWER DEPLETED // WALK MODE" : "AUXILIARY CAPACITOR ARMED";
+  const movementModeEl = document.querySelector<HTMLElement>("#movement-mode");
+  if (movementModeEl) movementModeEl.textContent = movementMode === "WALK" ? "MODE // WALK" : movementMode === "FLIGHT" ? "MODE // FLIGHT" : "MODE // POWER FAILURE";
   const suitCritical = suitIntegrity <= 35;
   if (suitPanel) {
     suitPanel.classList.toggle("critical", suitCritical);
@@ -982,7 +1029,7 @@ function animate() {
   if (speedEl) speedEl.textContent = Math.round(speedNow).toString();
   if (headingEl) headingEl.textContent = `${Math.round(heading).toString().padStart(3, "0")}°`;
   if (vectorEl) vectorEl.textContent = Math.abs(velocity.y) < 2 ? "LEVEL" : velocity.y > 0 ? "CLIMB" : "DESCENT";
-  if (thrustEl) thrustEl.textContent = powerOff ? (freeFall ? "FREE FALL" : "POWER OFF") : flightPowerState === "AUXILIARY" ? "AUX POWER" : keys.has("KeyE") ? "BOOST" : keys.has("ControlLeft") ? "PRECISION" : speedNow > 3 ? "CRUISE" : "IDLE";
+  if (thrustEl) thrustEl.textContent = movementMode === "FALL" ? "FREE FALL" : movementMode === "WALK" ? "WALKING" : flightPowerState === "AUXILIARY" ? "AUX FLIGHT" : boostActive ? "BOOST" : keys.has("ControlLeft") ? "PRECISION" : speedNow > 3 ? "CRUISE" : "FLIGHT IDLE";
   if (speedBar) speedBar.style.width = `${Math.min(100, speedNow / 135 * 100)}%`;
   if (positionEl) positionEl.textContent = `POSITION // ${Math.round(camera.position.x).toString().padStart(4,"0")} · ${Math.round(camera.position.z).toString().padStart(4,"0")}`;
   if (linkEl) linkEl.textContent = pointerLocked ? "CONNECTED" : "STANDBY";

@@ -170,14 +170,15 @@ const materials = {
 const collisionMeshes: THREE.Mesh[] = [];
 const islandGroundRegions: { x: number; z: number; radius: number; coastline: number[] }[] = [];
 
-function addBox(parent: THREE.Object3D, x: number, y: number, z: number, w: number, h: number, d: number, material: THREE.Material) {
+function addBox(parent: THREE.Object3D, x: number, y: number, z: number, w: number, h: number, d: number, material: THREE.Material, collidable = h >= 4) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
   mesh.position.set(x, y + h / 2, z);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   parent.add(mesh);
-  // Tall boxes are solid structures; thin roads, trim, and window panels stay non-collidable.
-  if (h >= 4) collisionMeshes.push(mesh);
+  // Decorative bridge rails and pylons can opt out: their rotated bounding boxes
+  // otherwise cover large sections of roadway and trap the player.
+  if (collidable) collisionMeshes.push(mesh);
   return mesh;
 }
 
@@ -624,10 +625,10 @@ addBox(harborIsland, 112, 5.72, 0, 2, 0.18, 184, materials.gold);
 
 // Three long piers begin beyond the eastern shoreline and extend fully over water.
 for (const z of [-62, 0, 62]) {
-  addBox(harborIsland, 226, 5.12, z, 112, 0.8, 18, materials.concrete);
-  addBox(harborIsland, 226, 5.58, z - 8, 112, 0.12, 0.5, materials.gold);
-  addBox(harborIsland, 226, 5.58, z + 8, 112, 0.12, 0.5, materials.gold);
-  for (const x of [176, 226, 276]) {
+  addBox(harborIsland, 194, 5.12, z, 176, 0.8, 18, materials.concrete);
+  addBox(harborIsland, 194, 5.58, z - 8, 176, 0.12, 0.5, materials.gold);
+  addBox(harborIsland, 194, 5.58, z + 8, 176, 0.12, 0.5, materials.gold);
+  for (const x of [122, 194, 266]) {
     const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1, 2.2, 8), materials.dark);
     bollard.position.set(x, 6.2, z - 5.8);
     harborIsland.add(bollard);
@@ -661,7 +662,7 @@ addLabel("HARBOR CONTROL", 92, 74, 478);
 addLabel("MARINA // PIER DISTRICT", 166, 32, 590);
 
 // Small service boats give the marina scale without blocking the pier paths.
-for (const [x, z] of [[205, -62], [205, 0], [205, 62]] as const) {
+for (const [x, z] of [[178, -62], [178, 0], [178, 62]] as const) {
   const boat = new THREE.Group();
   boat.position.set(x, 4.8, z);
   harborIsland.add(boat);
@@ -687,42 +688,42 @@ world.add(goldenGate);
 addBox(goldenGate, 0, 8, 0, 760, 3, 34, materials.road);
 // Bridge guardrails prevent walking or flying straight off the deck.
 for (const side of [-1, 1]) {
-  addBox(goldenGate, 0, 11, side * 16.2, 760, 4.5, 0.9, materials.dark);
-  addBox(goldenGate, 0, 15.5, side * 16.2, 760, 0.55, 1.2, materials.gold);
+  addBox(goldenGate, 0, 11, side * 16.2, 760, 4.5, 0.9, materials.dark, false);
+  addBox(goldenGate, 0, 15.5, side * 16.2, 760, 0.55, 1.2, materials.gold, false);
 }
 addBox(goldenGate, 0, 9.7, 0, 760, 0.35, 1.1, materials.gold);
-for (const x of [-255, 255]) {
-  addBox(goldenGate, x, 8, 0, 13, 112, 14, materials.gold);
-  addBox(goldenGate, x, 120, 0, 20, 5, 18, materials.gold);
-  addBox(goldenGate, x, 8, -5, 4, 112, 4, materials.gold);
-  addBox(goldenGate, x, 8, 5, 4, 112, 4, materials.gold);
+// Twin support pylons now stand outside the driving/walking surface.
+for (const z of [-25, 25]) {
+  addBox(goldenGate, 0, 8, z, 13, 112, 10, materials.gold, false);
+  addBox(goldenGate, 0, 120, z, 20, 5, 14, materials.gold, false);
+  addBox(goldenGate, -5, 8, z, 4, 112, 4, materials.gold, false);
+  addBox(goldenGate, 5, 8, z, 4, 112, 4, materials.gold, false);
 }
 const mainCablePoints = [
-  new THREE.Vector3(-380, 120, -7), new THREE.Vector3(-255, 120, -7),
-  new THREE.Vector3(-130, 48, -7), new THREE.Vector3(0, 27, -7),
-  new THREE.Vector3(130, 48, -7), new THREE.Vector3(255, 120, -7),
-  new THREE.Vector3(380, 120, -7)
+  new THREE.Vector3(-380, 120, -25), new THREE.Vector3(-190, 120, -25),
+  new THREE.Vector3(0, 27, -25), new THREE.Vector3(190, 120, -25),
+  new THREE.Vector3(380, 120, -25)
 ];
 const cableCurve = new THREE.CatmullRomCurve3(mainCablePoints);
 const mainCable = new THREE.Mesh(new THREE.TubeGeometry(cableCurve, 100, 1.35, 8, false), materials.gold);
 mainCable.castShadow = true;
 goldenGate.add(mainCable);
-for (const zSide of [-7, 7]) {
+for (const zSide of [-25, 25]) {
   const sidePoints = mainCablePoints.map(p => new THREE.Vector3(p.x, p.y, zSide));
   const sideCurve = new THREE.CatmullRomCurve3(sidePoints);
   goldenGate.add(new THREE.Mesh(new THREE.TubeGeometry(sideCurve, 100, 1.15, 8, false), materials.gold));
 }
-for (let x = -235; x <= 235; x += 18) {
-  const t = Math.abs(x) / 255;
+for (let x = -360; x <= 360; x += 18) {
+  const t = Math.abs(x) / 380;
   const y = 120 - 93 * Math.sin((1 - t) * Math.PI / 2);
-  for (const z of [-7, 7]) {
+  for (const z of [-25, 25]) {
     const hanger = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, Math.max(2, y - 12), 6), materials.gold);
     hanger.position.set(x, (y + 12) / 2, z);
     goldenGate.add(hanger);
   }
 }
 for (let x = -360; x <= 360; x += 30) {
-  addBox(goldenGate, x, 11.2, 0, 0.5, 0.2, 22, materials.roadLine);
+  addBox(goldenGate, x, 11.2, 0, 0.5, 0.2, 34, materials.roadLine, false);
 }
 addLabel("GOLDEN GATE BRIDGE", -86, 92, 432);
 
@@ -743,9 +744,9 @@ function addHighway(name: string, points: THREE.Vector3[]) {
     for (const side of [-1, 1]) {
       const offsetX = Math.cos(heading) * side * 9.2;
       const offsetZ = -Math.sin(heading) * side * 9.2;
-      const rail = addBox(roadGroup, mid.x + offsetX, mid.y + 2.2, mid.z + offsetZ, 0.9, 4.5, length, materials.dark);
+      const rail = addBox(roadGroup, mid.x + offsetX, mid.y + 2.2, mid.z + offsetZ, 0.9, 4.5, length, materials.dark, false);
       rail.rotation.y = heading;
-      const railCap = addBox(roadGroup, mid.x + offsetX, mid.y + 6.7, mid.z + offsetZ, 1.2, 0.55, length, materials.cyan);
+      const railCap = addBox(roadGroup, mid.x + offsetX, mid.y + 6.7, mid.z + offsetZ, 1.2, 0.55, length, materials.cyan, false);
       railCap.rotation.y = heading;
     }
 

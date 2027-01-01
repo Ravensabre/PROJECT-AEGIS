@@ -80,3 +80,13 @@ canvas{display:block;width:100%;height:100%}
 .suit-panel.low-power .power-bar span{background:linear-gradient(90deg,#ff9c4a,#ffce72)}
 @media(max-width:760px){.suit-panel{right:14px;top:265px;width:170px;padding:8px}.suit-display{min-height:78px;gap:8px}.suit-silhouette{width:48px;height:76px}.suit-condition{font-size:18px}.power-source{font-size:6px}.power-reserve{font-size:6px}}
 @media(max-height:520px){.suit-panel{top:90px;right:14px;width:190px}.suit-display{min-height:70px}.suit-silhouette{height:65px}}
+
+.aux-heading{margin-top:10px}
+.aux-power-bar{background:#302b1c}
+.aux-power-bar span{background:linear-gradient(90deg,#c58a38,#ffe09a);box-shadow:0 0 9px #ffc45c;transition:width .2s,background .2s}
+.aux-indicator{width:5px;height:5px;border-radius:50%;background:#ffc45c;box-shadow:0 0 7px #ffc45c;flex:none}
+.suit-panel.aux-active{border-color:#e5b65b88}
+.suit-panel.aux-active #power-mode{color:#ffd27c}
+.suit-panel.power-off{border-color:#ff435a;box-shadow:0 0 25px #ff263b66,inset 0 0 28px #ff263b22}
+.suit-panel.power-off #power-mode,.suit-panel.power-off #power-diagnostic{color:#ff6575}
+.suit-panel.power-off .aux-indicator{background:#ff4055;box-shadow:0 0 8px #ff4055}

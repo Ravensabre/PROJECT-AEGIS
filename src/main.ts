@@ -871,6 +871,15 @@ const velocity = new THREE.Vector3();
 const direction = new THREE.Vector3();
 const candidate = new THREE.Vector3();
 const clock = new THREE.Clock();
+  const altitudeEl = document.querySelector<HTMLElement>("#altitude-value");
+  const speedEl = document.querySelector<HTMLElement>("#speed-value");
+  const headingEl = document.querySelector<HTMLElement>("#heading-value");
+  const vectorEl = document.querySelector<HTMLElement>("#vector-value");
+  const thrustEl = document.querySelector<HTMLElement>("#thrust-value");
+  const speedBar = document.querySelector<HTMLElement>("#speed-bar");
+  const positionEl = document.querySelector<HTMLElement>("#position-value");
+  const linkEl = document.querySelector<HTMLElement>("#camera-link");
+
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.04);
@@ -914,14 +923,6 @@ function animate() {
   if (!collidesAt(candidate)) camera.position.y = candidate.y;
   else velocity.y = 0;
 
-  const altitudeEl = document.querySelector<HTMLElement>("#altitude-value");
-  const speedEl = document.querySelector<HTMLElement>("#speed-value");
-  const headingEl = document.querySelector<HTMLElement>("#heading-value");
-  const vectorEl = document.querySelector<HTMLElement>("#vector-value");
-  const thrustEl = document.querySelector<HTMLElement>("#thrust-value");
-  const speedBar = document.querySelector<HTMLElement>("#speed-bar");
-  const positionEl = document.querySelector<HTMLElement>("#position-value");
-  const linkEl = document.querySelector<HTMLElement>("#camera-link");
   const speedNow = velocity.length();
   const heading = ((THREE.MathUtils.radToDeg(yaw) % 360) + 360) % 360;
   if (altitudeEl) altitudeEl.textContent = Math.max(0, Math.round(camera.position.y)).toLocaleString();
@@ -945,4 +946,4 @@ window.addEventListener("resize", () => {
 });
 
 const status = document.querySelector<HTMLElement>("#system-status");
-if (status) status.textContent = "WORLD ONLINE · PROTOTYPE 1.0";
+if (status) status.textContent = "AEGIS SYSTEMS ACTIVE";

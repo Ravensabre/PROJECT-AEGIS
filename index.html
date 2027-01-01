@@ -49,6 +49,23 @@
         <div class="hint power-reserve" id="power-diagnostic">AUXILIARY CAPACITOR ARMED</div>
       </section>
 
+      <section class="attitude-indicator panel" aria-label="Artificial horizon">
+        <div class="attitude-heading"><span>ATTITUDE</span><span id="attitude-state">LEVEL</span></div>
+        <div class="attitude-window">
+          <div class="attitude-scene" id="attitude-scene">
+            <div class="attitude-sky"></div><div class="attitude-ground"></div>
+            <div class="attitude-horizon-line"></div>
+            <div class="pitch-mark pitch-10"><span>10</span><i></i></div>
+            <div class="pitch-mark pitch-20"><span>20</span><i></i></div>
+            <div class="pitch-mark pitch-minus-10"><i></i><span>10</span></div>
+            <div class="pitch-mark pitch-minus-20"><i></i><span>20</span></div>
+          </div>
+          <svg class="attitude-aircraft" viewBox="0 0 160 70" aria-hidden="true">
+            <path d="M8 25 H53 L67 34 H93 L107 25 H152 M80 13 V42 M67 34 L61 42 M93 34 L99 42" />
+          </svg>
+        </div>
+        <div class="attitude-readout"><span id="pitch-value">PITCH 0°</span><span id="bank-value">BANK 0°</span></div>
+      </section>
       <div class="reticle">
         <span class="reticle-ring"></span><span class="reticle-core"></span>
         <span class="reticle-mark top"></span><span class="reticle-mark right"></span>

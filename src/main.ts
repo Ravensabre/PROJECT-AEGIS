@@ -901,6 +901,13 @@ let movementMode: MovementMode = "WALK";
 let grounded = false;
 let yaw = 0;
 let pitch = 0;
+let previousYaw = yaw;
+let bankRoll = 0;
+const flightLookRotation = new THREE.Euler(0, 0, 0, "YXZ");
+const attitudeSceneEl = document.querySelector<HTMLElement>("#attitude-scene");
+const attitudeStateEl = document.querySelector<HTMLElement>("#attitude-state");
+const pitchValueEl = document.querySelector<HTMLElement>("#pitch-value");
+const bankValueEl = document.querySelector<HTMLElement>("#bank-value");
 let pointerLocked = false;
 window.addEventListener("keydown", (event) => {
   keys.add(event.code);
@@ -1005,6 +1012,19 @@ function animate() {
   camera.rotation.order = "YXZ";
   camera.rotation.y = yaw;
   camera.rotation.x = pitch;
+  const yawDelta = Math.atan2(Math.sin(yaw - previousYaw), Math.cos(yaw - previousYaw));
+  previousYaw = yaw;
+  const turnRate = dt > 0 ? yawDelta / dt : 0;
+  const bankAllowed = movementMode === "FLIGHT";
+  const targetBank = bankAllowed ? THREE.MathUtils.clamp(-turnRate * 0.20, -0.42, 0.42) : 0;
+  bankRoll = THREE.MathUtils.damp(bankRoll, targetBank, 3.8, dt);
+  camera.rotation.z = bankRoll;
+  if (attitudeSceneEl) {
+    attitudeSceneEl.style.transform = `translateY(${pitch * 92}px) rotate(${-bankRoll * 180 / Math.PI}deg)`;
+  }
+  if (attitudeStateEl) attitudeStateEl.textContent = Math.abs(bankRoll) > 0.035 ? (bankRoll < 0 ? "BANK RIGHT" : "BANK LEFT") : "LEVEL";
+  if (pitchValueEl) pitchValueEl.textContent = `PITCH ${Math.round(pitch * 180 / Math.PI)}°`;
+  if (bankValueEl) bankValueEl.textContent = `BANK ${Math.round(Math.abs(bankRoll) * 180 / Math.PI)}°`;
 
   // Power is consumed only while flight mode is engaged.
   const hasFlightMovementInput =
@@ -1040,8 +1060,9 @@ function animate() {
   if (direction.lengthSq() > 0) direction.normalize();
   // Flight steering follows the camera's full look direction, including pitch.
   // Walking remains level and follows yaw only.
+  flightLookRotation.set(pitch, yaw, 0, "YXZ");
   const move = movementMode === "FLIGHT"
-    ? direction.clone().applyEuler(camera.rotation)
+    ? direction.clone().applyEuler(flightLookRotation)
     : direction.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
 
   if (movementMode === "FLIGHT") {

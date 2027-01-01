@@ -877,8 +877,15 @@ const suitConditionEl = document.querySelector<HTMLElement>("#suit-condition");
 const suitDiagnosticEl = document.querySelector<HTMLElement>("#suit-diagnostic");
 const powerValueEl = document.querySelector<HTMLElement>("#power-value");
 const powerBarEl = document.querySelector<HTMLElement>("#power-bar");
+const auxPowerValueEl = document.querySelector<HTMLElement>("#aux-power-value");
+const auxPowerBarEl = document.querySelector<HTMLElement>("#aux-power-bar");
+const powerModeEl = document.querySelector<HTMLElement>("#power-mode");
+const powerDiagnosticEl = document.querySelector<HTMLElement>("#power-diagnostic");
 let suitIntegrity = 100;
 let suitPower = 100;
+let auxiliaryPower = 35;
+let flightPowerState: "PRIMARY" | "AUXILIARY" | "OFF" = "PRIMARY";
+let freeFall = false;
   const altitudeEl = document.querySelector<HTMLElement>("#altitude-value");
   const speedEl = document.querySelector<HTMLElement>("#speed-value");
   const headingEl = document.querySelector<HTMLElement>("#heading-value");
@@ -927,17 +934,39 @@ function animate() {
   const terrainFloor = isOverLand(candidate)
     ? 5.12 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE
     : 17.5;
+  const reachedGround = candidate.y <= terrainFloor;
   candidate.y = Math.max(terrainFloor, Math.min(1800, candidate.y));
   if (!collidesAt(candidate)) camera.position.y = candidate.y;
   else velocity.y = 0;
+  if (reachedGround) velocity.y = 0;
 
   const speedNow = velocity.length();
-  // Boost draws from the suit's reserve capacitor; the compact fusion core recharges it when load is low.
+  // The fusion core is the primary flight supply. When empty, the auxiliary
+  // capacitor takes over automatically. Both empty means a gravity-only descent.
   const boostActive = keys.has("KeyE");
-  const movingLoad = speedNow > 3 ? 0.12 : 0;
-  const powerDrain = (boostActive ? 2.8 : movingLoad) * dt;
-  const powerRecharge = boostActive ? 0 : (speedNow < 3 ? 1.15 : 0.38) * dt;
-  suitPower = THREE.MathUtils.clamp(suitPower - powerDrain + powerRecharge, 0, 100);
+  const poweredFlightLoad = speedNow > 3 ? 0.12 : 0;
+  if (suitPower > 0) {
+    const drain = (boostActive ? 2.8 : poweredFlightLoad) * dt;
+    const recharge = boostActive ? 0 : (speedNow < 3 ? 1.15 : 0.38) * dt;
+    suitPower = THREE.MathUtils.clamp(suitPower - drain + recharge, 0, 100);
+  } else if (auxiliaryPower > 0) {
+    const auxDrain = (boostActive ? 4.2 : speedNow > 3 ? 1.15 : 0.18) * dt;
+    auxiliaryPower = THREE.MathUtils.clamp(auxiliaryPower - auxDrain, 0, 35);
+  }
+  flightPowerState = suitPower > 0 ? "PRIMARY" : auxiliaryPower > 0 ? "AUXILIARY" : "OFF";
+  const powerOff = flightPowerState === "OFF";
+  if (suitPanel) {
+    suitPanel.classList.toggle("critical", suitIntegrity <= 35);
+    suitPanel.classList.toggle("low-power", suitPower <= 20 && flightPowerState === "PRIMARY");
+    suitPanel.classList.toggle("aux-active", flightPowerState === "AUXILIARY");
+    suitPanel.classList.toggle("power-off", powerOff);
+  }
+  if (powerValueEl) powerValueEl.textContent = `${Math.round(suitPower)}%`;
+  if (powerBarEl) powerBarEl.style.width = `${suitPower}%`;
+  if (auxPowerValueEl) auxPowerValueEl.textContent = `${Math.round(auxiliaryPower)}%`;
+  if (auxPowerBarEl) auxPowerBarEl.style.width = `${auxiliaryPower / 35 * 100}%`;
+  if (powerModeEl) powerModeEl.textContent = flightPowerState === "PRIMARY" ? "PRIMARY // FUSION CORE" : flightPowerState === "AUXILIARY" ? "AUXILIARY // CAPACITOR" : "POWER FAILURE // NO THRUST";
+  if (powerDiagnosticEl) powerDiagnosticEl.textContent = flightPowerState === "PRIMARY" ? "AUXILIARY CAPACITOR ARMED" : flightPowerState === "AUXILIARY" ? "PRIMARY OFFLINE // AUXILIARY ACTIVE" : freeFall ? "PROPULSION LOST // DESCENDING" : "POWER DEPLETED // LANDED";
   const suitCritical = suitIntegrity <= 35;
   if (suitPanel) {
     suitPanel.classList.toggle("critical", suitCritical);
@@ -953,7 +982,7 @@ function animate() {
   if (speedEl) speedEl.textContent = Math.round(speedNow).toString();
   if (headingEl) headingEl.textContent = `${Math.round(heading).toString().padStart(3, "0")}°`;
   if (vectorEl) vectorEl.textContent = Math.abs(velocity.y) < 2 ? "LEVEL" : velocity.y > 0 ? "CLIMB" : "DESCENT";
-  if (thrustEl) thrustEl.textContent = keys.has("KeyE") ? "BOOST" : keys.has("ControlLeft") ? "PRECISION" : speedNow > 3 ? "CRUISE" : "IDLE";
+  if (thrustEl) thrustEl.textContent = powerOff ? (freeFall ? "FREE FALL" : "POWER OFF") : flightPowerState === "AUXILIARY" ? "AUX POWER" : keys.has("KeyE") ? "BOOST" : keys.has("ControlLeft") ? "PRECISION" : speedNow > 3 ? "CRUISE" : "IDLE";
   if (speedBar) speedBar.style.width = `${Math.min(100, speedNow / 135 * 100)}%`;
   if (positionEl) positionEl.textContent = `POSITION // ${Math.round(camera.position.x).toString().padStart(4,"0")} · ${Math.round(camera.position.z).toString().padStart(4,"0")}`;
   if (linkEl) linkEl.textContent = pointerLocked ? "CONNECTED" : "STANDBY";

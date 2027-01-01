@@ -622,12 +622,12 @@ addBox(harborIsland, 104, 2.8, 0, 5, 5.2, 188, materials.concrete);
 addBox(harborIsland, 111, 5.35, 0, 24, 0.7, 188, materials.concrete);
 addBox(harborIsland, 112, 5.72, 0, 2, 0.18, 184, materials.gold);
 
-// Three piers reach out into the water. Their decks are wide enough to explore.
+// Three long piers begin beyond the eastern shoreline and extend fully over water.
 for (const z of [-62, 0, 62]) {
-  addBox(harborIsland, 151, 4.9, z, 82, 0.8, 15, materials.concrete);
-  addBox(harborIsland, 151, 5.35, z - 6.5, 82, 0.12, 0.45, materials.gold);
-  addBox(harborIsland, 151, 5.35, z + 6.5, 82, 0.12, 0.45, materials.gold);
-  for (const x of [119, 151, 183]) {
+  addBox(harborIsland, 226, 5.12, z, 112, 0.8, 18, materials.concrete);
+  addBox(harborIsland, 226, 5.58, z - 8, 112, 0.12, 0.5, materials.gold);
+  addBox(harborIsland, 226, 5.58, z + 8, 112, 0.12, 0.5, materials.gold);
+  for (const x of [176, 226, 276]) {
     const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1, 2.2, 8), materials.dark);
     bollard.position.set(x, 6.2, z - 5.8);
     harborIsland.add(bollard);
@@ -661,7 +661,7 @@ addLabel("HARBOR CONTROL", 92, 74, 478);
 addLabel("MARINA // PIER DISTRICT", 166, 32, 590);
 
 // Small service boats give the marina scale without blocking the pier paths.
-for (const [x, z] of [[137, -62], [137, 0], [137, 62]] as const) {
+for (const [x, z] of [[205, -62], [205, 0], [205, 62]] as const) {
   const boat = new THREE.Group();
   boat.position.set(x, 4.8, z);
   harborIsland.add(boat);
@@ -682,13 +682,13 @@ const goldenGate = new THREE.Group();
 // southeast edge of San Francisco and the northwest edge of AEGIS Harbor.
 goldenGate.position.set(-86, 0, 432);
 goldenGate.rotation.y = -Math.atan2(365, 315);
-goldenGate.scale.set(0.2, 1, 0.2);
+goldenGate.scale.set(0.64, 1, 1.6);
 world.add(goldenGate);
-addBox(goldenGate, 0, 8, 0, 760, 3, 22, materials.road);
+addBox(goldenGate, 0, 8, 0, 760, 3, 34, materials.road);
 // Bridge guardrails prevent walking or flying straight off the deck.
 for (const side of [-1, 1]) {
-  addBox(goldenGate, 0, 11, side * 10.5, 760, 4.5, 0.9, materials.dark);
-  addBox(goldenGate, 0, 15.5, side * 10.5, 760, 0.55, 1.2, materials.gold);
+  addBox(goldenGate, 0, 11, side * 16.2, 760, 4.5, 0.9, materials.dark);
+  addBox(goldenGate, 0, 15.5, side * 16.2, 760, 0.55, 1.2, materials.gold);
 }
 addBox(goldenGate, 0, 9.7, 0, 760, 0.35, 1.1, materials.gold);
 for (const x of [-255, 255]) {
@@ -1020,6 +1020,15 @@ const PLAYER_HEIGHT = 2.2;
 const WORLD_SCALE = 3;
 const TERRAIN_FLOOR_CLEARANCE = 1.8;
 
+const bridgeFloorProbe = new THREE.Vector3();
+function isOverBridgeDeck(position: THREE.Vector3): boolean {
+  // Test in bridge-local coordinates so rotation and world scaling are handled.
+  bridgeFloorProbe.copy(position);
+  goldenGate.worldToLocal(bridgeFloorProbe);
+  return Math.abs(bridgeFloorProbe.x) <= 760 * 0.64 / 2 &&
+    Math.abs(bridgeFloorProbe.z) <= 34 * 1.6 / 2;
+}
+
 function isOverLand(position: THREE.Vector3): boolean {
   // Convert the player position back into the unscaled world-group coordinates.
   const localX = position.x / WORLD_SCALE;
@@ -1151,9 +1160,13 @@ function animate() {
 
   candidate.copy(camera.position);
   candidate.y += velocity.y * dt;
-  const terrainFloor = isOverLand(candidate)
-    ? 5.12 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE
-    : 17.5;
+  const landFloor = 5.12 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE;
+  const bridgeDeckFloor = 9.5 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE;
+  const terrainFloor = isOverBridgeDeck(candidate)
+    ? bridgeDeckFloor
+    : isOverLand(candidate)
+      ? landFloor
+      : 17.5;
   const reachedGround = candidate.y <= terrainFloor;
   if (reachedGround) {
     candidate.y = terrainFloor;

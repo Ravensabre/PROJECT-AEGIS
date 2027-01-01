@@ -1069,15 +1069,8 @@ function animate() {
   candidate.copy(camera.position);
   candidate.y += velocity.y * dt;
   const landFloor = 5.12 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE;
-  const bridgeDeckFloor = 11 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE;
-  const highwayFloor = getElevatedRoadFloor(candidate);
-  const terrainFloor = isOverBridgeDeck(candidate)
-    ? bridgeDeckFloor
-    : highwayFloor !== null
-      ? highwayFloor
-      : isOverLand(candidate)
-        ? landFloor
-        : 17.5;
+  // All elevated bridges and skyways have been removed. Use island terrain only.
+  const terrainFloor = isOverLand(candidate) ? landFloor : 17.5;
   const reachedGround = candidate.y <= terrainFloor;
   if (reachedGround) {
     candidate.y = terrainFloor;

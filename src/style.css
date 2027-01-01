@@ -106,3 +106,23 @@ canvas{display:block;width:100%;height:100%}
 .attitude-readout{position:absolute;left:50%;bottom:7px;transform:translateX(-50%);width:220px;display:flex;justify-content:space-between;color:#a8f1ff;font:8px "IBM Plex Mono",monospace;letter-spacing:.12em;text-shadow:0 0 8px #35dfff}
 @media(max-width:760px){.attitude-indicator{width:88vw;height:230px;top:52%}.attitude-heading{top:0;width:180px;font-size:7px}.attitude-scene{transform-origin:350px 250px;transform:scale(.72)}.attitude-aircraft{width:150px;height:66px}.attitude-readout{bottom:0;width:180px;font-size:7px}}
 @media(max-height:520px){.attitude-indicator{height:220px;top:52%}.attitude-heading{top:0}.attitude-readout{bottom:0}}
+
+
+/* Mission deployment / spawn selection screen */
+.spawn-screen{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 50% 38%,#12394bd9 0%,#06111beF 62%,#03080eeF 100%);backdrop-filter:blur(12px);transition:opacity .35s ease,visibility .35s ease}
+.spawn-screen.hidden{opacity:0;visibility:hidden;pointer-events:none}
+.spawn-panel{width:min(760px,94vw);padding:34px;border:1px solid #58dff477;background:linear-gradient(145deg,#071b2aeF,#06111beF);box-shadow:0 20px 90px #000a,inset 0 0 45px #2bcfff0b}
+.spawn-eyebrow{color:#66e7fa;font-size:9px;letter-spacing:.25em}
+.spawn-panel h1{margin:12px 0 4px;color:#e8faff;font:700 clamp(27px,5vw,42px) Rajdhani,sans-serif;letter-spacing:.13em}
+.spawn-panel h1 span{color:#48dafa}
+.spawn-panel p{margin:0 0 23px;color:#91b7c6;font-size:11px;letter-spacing:.06em}
+.spawn-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.spawn-card{min-height:78px;padding:15px;text-align:left;border:1px solid #39748b99;background:linear-gradient(110deg,#0b2939dd,#0a1b2bdd);color:#e5faff;cursor:pointer;transition:transform .18s,border-color .18s,background .18s; font-family:inherit}
+.spawn-card:hover,.spawn-card:focus-visible{outline:none;transform:translateY(-2px);border-color:#54e6ff;background:linear-gradient(110deg,#10445add,#0c293ddd);box-shadow:0 0 20px #2acfff25}
+.spawn-card strong{display:block;font:700 17px Rajdhani,sans-serif;letter-spacing:.12em}
+.spawn-card span{display:block;margin-top:5px;color:#86b4c5;font-size:8px;letter-spacing:.1em}
+.estate-card{border-color:#c49a5c99}
+.carrier-card{grid-column:1/-1;border-color:#4ecbe999}
+.spawn-footer{margin-top:23px;padding-top:13px;border-top:1px solid #4b839144;color:#72d8eb;font-size:8px;letter-spacing:.2em}
+.spawn-footer span{color:#456c7a}
+@media(max-width:560px){.spawn-panel{padding:22px}.spawn-grid{grid-template-columns:1fr}.spawn-card{min-height:64px}.carrier-card{grid-column:auto}}

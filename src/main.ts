@@ -687,112 +687,7 @@ for (const [x, z] of [[178, -62], [178, 0], [178, 62]] as const) {
   boat.add(mast);
 }
 
-// Golden Gate-inspired suspension bridge now links San Francisco to AEGIS Harbor.
-const goldenGate = new THREE.Group();
-// The bridge is aligned with the shoreline-to-shoreline route between the
-// southeast edge of San Francisco and the northwest edge of AEGIS Harbor.
-goldenGate.position.set(-88, 0, 488);
-goldenGate.rotation.y = -Math.atan2(205, 75);
-goldenGate.scale.set(0.7, 1, 1.6);
-world.add(goldenGate);
-addBox(goldenGate, 0, 8, 0, 320, 3, 34, materials.road);
-// Bridge guardrails prevent walking or flying straight off the deck.
-for (const side of [-1, 1]) {
-  addBox(goldenGate, 0, 11, side * 16.2, 320, 4.5, 0.9, materials.dark, false);
-  addBox(goldenGate, 0, 15.5, side * 16.2, 320, 0.55, 1.2, materials.gold, false);
-}
-addBox(goldenGate, 0, 9.7, 0, 320, 0.35, 1.1, materials.gold, false);
-// Twin support pylons now stand outside the driving/walking surface.
-for (const z of [-25, 25]) {
-  addBox(goldenGate, 0, 8, z, 13, 112, 10, materials.gold, false);
-  addBox(goldenGate, 0, 120, z, 20, 5, 14, materials.gold, false);
-  addBox(goldenGate, -5, 8, z, 4, 112, 4, materials.gold, false);
-  addBox(goldenGate, 5, 8, z, 4, 112, 4, materials.gold, false);
-}
-const mainCablePoints = [
-  new THREE.Vector3(-150, 27, -25), new THREE.Vector3(0, 120, -25),
-  new THREE.Vector3(150, 27, -25)
-];
-const cableCurve = new THREE.CatmullRomCurve3(mainCablePoints);
-const mainCable = new THREE.Mesh(new THREE.TubeGeometry(cableCurve, 100, 1.35, 8, false), materials.gold);
-mainCable.castShadow = true;
-goldenGate.add(mainCable);
-for (const zSide of [-25, 25]) {
-  const sidePoints = mainCablePoints.map(p => new THREE.Vector3(p.x, p.y, zSide));
-  const sideCurve = new THREE.CatmullRomCurve3(sidePoints);
-  goldenGate.add(new THREE.Mesh(new THREE.TubeGeometry(sideCurve, 100, 1.15, 8, false), materials.gold));
-}
-for (let x = -145; x <= 145; x += 18) {
-  const t = Math.abs(x) / 150;
-  const y = 27 + 93 * Math.sin((1 - t) * Math.PI / 2);
-  for (const z of [-25, 25]) {
-    const hanger = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, Math.max(2, y - 12), 6), materials.gold);
-    hanger.position.set(x, (y + 12) / 2, z);
-    goldenGate.add(hanger);
-  }
-}
-for (let x = -150; x <= 150; x += 30) {
-  addBox(goldenGate, x, 11.2, 0, 0.5, 0.2, 34, materials.roadLine, false);
-}
-addLabel("GOLDEN GATE BRIDGE", -86, 92, 432);
-
-// Elevated intercity highways link the estate with all four city districts.
-const elevatedRoadSegments: { a: THREE.Vector3; b: THREE.Vector3; halfWidth: number; topY: number }[] = [];
-function addHighway(name: string, points: THREE.Vector3[]) {
-  const roadGroup = new THREE.Group();
-  world.add(roadGroup);
-  for (let i = 0; i < points.length - 1; i++) {
-    const a = points[i], b = points[i + 1];
-    const mid = a.clone().add(b).multiplyScalar(0.5);
-    const delta = b.clone().sub(a);
-    const length = delta.length();
-    elevatedRoadSegments.push({ a: a.clone(), b: b.clone(), halfWidth: 9, topY: mid.y + 2.2 });
-    const segment = addBox(roadGroup, mid.x, mid.y, mid.z, 18, 2.2, length, materials.road);
-    segment.rotation.y = Math.atan2(delta.x, delta.z);
-
-    // Continuous raised guardrails on both edges of the elevated road.
-    const heading = Math.atan2(delta.x, delta.z);
-    for (const side of [-1, 1]) {
-      const offsetX = Math.cos(heading) * side * 9.2;
-      const offsetZ = -Math.sin(heading) * side * 9.2;
-      const rail = addBox(roadGroup, mid.x + offsetX, mid.y + 2.2, mid.z + offsetZ, 0.9, 4.5, length, materials.dark, false);
-      rail.rotation.y = heading;
-      const railCap = addBox(roadGroup, mid.x + offsetX, mid.y + 6.7, mid.z + offsetZ, 1.2, 0.55, length, materials.cyan, false);
-      railCap.rotation.y = heading;
-    }
-
-    const centerLine = addBox(roadGroup, mid.x, mid.y + 1.15, mid.z, 0.6, 0.12, length * 0.94, materials.roadLine);
-    centerLine.rotation.y = heading;
-    // Support piers appear only on long water crossings.
-    if (length > 180) {
-      const count = Math.floor(length / 75);
-      for (let p = 1; p < count; p++) {
-        const point = a.clone().lerp(b, p / count);
-        const pier = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.1, 34, 8), materials.concrete);
-        pier.position.set(point.x, -8, point.z);
-        pier.castShadow = true;
-        roadGroup.add(pier);
-      }
-    }
-  }
-  addLabel(name, points[Math.floor(points.length / 2)].x, 30, points[Math.floor(points.length / 2)].z);
-}
-addHighway("AEGIS NORTH EXPRESSWAY", [
-  new THREE.Vector3(0, 8, -35), new THREE.Vector3(0, 8, -120),
-  new THREE.Vector3(-265, 8, -205)
-]);
-addHighway("EASTERN COAST EXPRESSWAY", [
-  new THREE.Vector3(0, 8, -35), new THREE.Vector3(150, 8, 35),
-  new THREE.Vector3(265, 8, 225)
-]);
-addHighway("WESTERN COAST EXPRESSWAY", [
-  new THREE.Vector3(0, 8, 35), new THREE.Vector3(-150, 8, 100),
-  new THREE.Vector3(-265, 8, 225)
-]);
-addHighway("SOUTHERN SKYWAY", [
-  new THREE.Vector3(-265, 8, 225), new THREE.Vector3(0, 8, 330),
-  new THREE.Vector3(265, 8, 225)
-]);
+// Intercity bridges and elevated expressways are intentionally removed.
 
 // Massive AEGIS command carrier: broad flight deck, tapered hull, island bridge and engine pods.
 const carrier = new THREE.Group();
@@ -1032,29 +927,7 @@ const PLAYER_HEIGHT = 2.2;
 const WORLD_SCALE = 3;
 const TERRAIN_FLOOR_CLEARANCE = 1.8;
 
-const bridgeFloorProbe = new THREE.Vector3();
-function isOverBridgeDeck(position: THREE.Vector3): boolean {
-  // Test in bridge-local coordinates so rotation and world scaling are handled.
-  bridgeFloorProbe.copy(position);
-  goldenGate.worldToLocal(bridgeFloorProbe);
-  return Math.abs(bridgeFloorProbe.x) <= 320 / 2 - 1 &&
-    Math.abs(bridgeFloorProbe.z) <= 34 / 2 - 1;
-}
-
-function getElevatedRoadFloor(position: THREE.Vector3): number | null {
-  const px = position.x / WORLD_SCALE;
-  const pz = position.z / WORLD_SCALE;
-  for (const segment of elevatedRoadSegments) {
-    const ax = segment.a.x, az = segment.a.z;
-    const dx = segment.b.x - ax, dz = segment.b.z - az;
-    const lengthSq = dx * dx + dz * dz;
-    const t = lengthSq > 0 ? THREE.MathUtils.clamp(((px - ax) * dx + (pz - az) * dz) / lengthSq, 0, 1) : 0;
-    const closestX = ax + dx * t;
-    const closestZ = az + dz * t;
-    if (Math.hypot(px - closestX, pz - closestZ) <= segment.halfWidth) {
-      return segment.topY * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE;
-    }
-  }
+function getElevatedRoadFloor(_position: THREE.Vector3): number | null {
   return null;
 }
 

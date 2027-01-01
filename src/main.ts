@@ -310,21 +310,20 @@ function makeIsland(name: string, x: number, z: number, radius: number) {
 }
 
 function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" | "hills" | "future") {
-  // Broad landmass leaves a substantial natural buffer around the urban footprint.
-  const radius = 245;
+  // Expanded city landmass gives the districts room to grow outward.
+  const radius = 370;
   const island = makeIsland(name, x, z, radius);
   const baseY = 5.75;
 
-  // A proper block grid: broad avenues every 56 units, with smaller
-  // cross streets defining spacious rectangular development parcels.
-  for (let lane = -3; lane <= 3; lane++) {
-    const roadWidth = lane === 0 ? 13 : 8;
-    addBox(island, lane * 56, baseY, 0, roadWidth, 0.16, 390, materials.road);
-    addBox(island, 0, baseY, lane * 56, 390, 0.16, roadWidth, materials.road);
+  // Expanded block grid: avenues are farther apart and span a larger district.
+  for (let lane = -4; lane <= 4; lane++) {
+    const roadWidth = lane === 0 ? 16 : 10;
+    addBox(island, lane * 72, baseY, 0, roadWidth, 0.16, 600, materials.road);
+    addBox(island, 0, baseY, lane * 72, 600, 0.16, roadWidth, materials.road);
     // Pale sidewalks run along both sides of each street.
     for (const side of [-1, 1]) {
-      addBox(island, lane * 56 + side * (roadWidth / 2 + 2.2), baseY + 0.08, 0, 2.4, 0.18, 390, materials.concrete);
-      addBox(island, 0, baseY + 0.08, lane * 56 + side * (roadWidth / 2 + 2.2), 390, 0.18, 2.4, materials.concrete);
+      addBox(island, lane * 72 + side * (roadWidth / 2 + 2.8), baseY + 0.08, 0, 3, 0.18, 600, materials.concrete);
+      addBox(island, 0, baseY + 0.08, lane * 72 + side * (roadWidth / 2 + 2.8), 600, 0.18, 3, materials.concrete);
     }
   }
 
@@ -340,12 +339,12 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
 
   // Buildings are placed at the centers of road-bounded blocks, never on
   // the street centerlines. Wider parcels leave room for plazas and trees.
-  for (let gx = -3; gx <= 2; gx++) {
-    for (let gz = -3; gz <= 2; gz++) {
-      const bx = gx * 56 + 28 + (random() - 0.5) * 8;
-      const bz = gz * 56 + 28 + (random() - 0.5) * 8;
-      if (Math.abs(bx) < 48 && Math.abs(bz) < 48) continue;
-      if (Math.hypot(bx, bz) > 135) continue;
+  for (let gx = -4; gx <= 3; gx++) {
+    for (let gz = -4; gz <= 3; gz++) {
+      const bx = gx * 72 + 36 + (random() - 0.5) * 10;
+      const bz = gz * 72 + 36 + (random() - 0.5) * 10;
+      if (Math.abs(bx) < 52 && Math.abs(bz) < 52) continue;
+      if (Math.hypot(bx, bz) > 285) continue;
       const width = 18 + random() * 8;
       const depth = 18 + random() * 8;
       let height = 52 + random() * 72;
@@ -428,12 +427,12 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
   }
 
   // Residential suburbs occupy the outer ring of the island, away from the skyline.
-  for (let row = -3; row <= 3; row++) {
-    for (let col = -3; col <= 3; col++) {
+  for (let row = -4; row <= 3; row++) {
+    for (let col = -4; col <= 3; col++) {
       if (Math.abs(row) < 2 && Math.abs(col) < 2) continue;
-      const hx = col * 56 + 28 + (random() - 0.5) * 8;
-      const hz = row * 56 + 28 + (random() - 0.5) * 8;
-      if (Math.hypot(hx, hz) < 142 || Math.hypot(hx, hz) > 205) continue;
+      const hx = col * 72 + 36 + (random() - 0.5) * 10;
+      const hz = row * 72 + 36 + (random() - 0.5) * 10;
+      if (Math.hypot(hx, hz) < 292 || Math.hypot(hx, hz) > 335) continue;
       const houseW = 13 + random() * 7;
       const houseD = 13 + random() * 7;
       const houseH = 8 + random() * 5;
@@ -462,7 +461,7 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
   const treeDummy = new THREE.Object3D();
   for (let i = 0; i < treeCount; i++) {
     const angle = (i / treeCount) * Math.PI * 2;
-    const radius = 128 + random() * 65;
+    const radius = 210 + random() * 95;
     const tx = Math.cos(angle) * radius, tz = Math.sin(angle) * radius;
     treeDummy.position.set(tx, baseY + 2.5, tz); treeDummy.scale.setScalar(1); treeDummy.updateMatrix(); trunks.setMatrixAt(i, treeDummy.matrix);
     treeDummy.position.set(tx, baseY + 7, tz); treeDummy.scale.setScalar(0.8 + random() * 0.55); treeDummy.updateMatrix(); crowns.setMatrixAt(i, treeDummy.matrix);
@@ -471,15 +470,15 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
   island.add(trunks, crowns);
 
   // Suburban collector streets connect the housing blocks.
-  for (let lane = -3; lane <= 3; lane++) {
-    addBox(island, lane * 56, baseY, 0, 6.5, 0.18, 390, materials.road);
-    addBox(island, 0, baseY, lane * 56, 390, 0.18, 6.5, materials.road);
+  for (let lane = -4; lane <= 4; lane++) {
+    addBox(island, lane * 72, baseY, 0, 7, 0.18, 600, materials.road);
+    addBox(island, 0, baseY, lane * 72, 600, 0.18, 7, materials.road);
   }
 
   // Small green spaces and waterfront details.
   for (let i = 0; i < 9; i++) {
-    const px = (random() - 0.5) * 170;
-    const pz = (random() - 0.5) * 170;
+    const px = (random() - 0.5) * 500;
+    const pz = (random() - 0.5) * 500;
     if (Math.hypot(px, pz) < 32) continue;
     const park = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, 0.35, 16), materials.green);
     park.position.set(px, baseY + 0.12, pz);
@@ -487,9 +486,9 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
   }
 
   // Streetlights along the main avenues.
-  for (let i = -3; i <= 3; i++) {
+  for (let i = -4; i <= 4; i++) {
     for (const side of [-1, 1]) {
-      const lampX = i * 56 + side * 11;
+      const lampX = i * 72 + side * 13;
       const lampZ = 13 * side;
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 7, 8), materials.dark);
       pole.position.set(lampX, baseY + 3.5, lampZ);

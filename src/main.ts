@@ -608,7 +608,7 @@ makeCity("NEO CITY", 265, 225, "future");
 
 // A dedicated harbor island sits southeast of San Francisco, with a sheltered
 // marina, working piers, waterfront warehouses, and a road loop.
-const harborIsland = makeIsland("AEGIS HARBOR", 50, 590, 180);
+const harborIsland = makeIsland("AEGIS HARBOR", 50, 590, 165);
 const harborY = 5.75;
 
 // A broad waterfront promenade and a loop road leave clear space between blocks.
@@ -681,17 +681,17 @@ for (const [x, z] of [[178, -62], [178, 0], [178, 62]] as const) {
 const goldenGate = new THREE.Group();
 // The bridge is aligned with the shoreline-to-shoreline route between the
 // southeast edge of San Francisco and the northwest edge of AEGIS Harbor.
-goldenGate.position.set(-86, 0, 432);
-goldenGate.rotation.y = -Math.atan2(365, 315);
-goldenGate.scale.set(0.64, 1, 1.6);
+goldenGate.position.set(-88, 0, 488);
+goldenGate.rotation.y = -Math.atan2(205, 75);
+goldenGate.scale.set(0.7, 1, 1.6);
 world.add(goldenGate);
-addBox(goldenGate, 0, 8, 0, 760, 3, 34, materials.road);
+addBox(goldenGate, 0, 8, 0, 320, 3, 34, materials.road);
 // Bridge guardrails prevent walking or flying straight off the deck.
 for (const side of [-1, 1]) {
-  addBox(goldenGate, 0, 11, side * 16.2, 760, 4.5, 0.9, materials.dark, false);
-  addBox(goldenGate, 0, 15.5, side * 16.2, 760, 0.55, 1.2, materials.gold, false);
+  addBox(goldenGate, 0, 11, side * 16.2, 320, 4.5, 0.9, materials.dark, false);
+  addBox(goldenGate, 0, 15.5, side * 16.2, 320, 0.55, 1.2, materials.gold, false);
 }
-addBox(goldenGate, 0, 9.7, 0, 760, 0.35, 1.1, materials.gold);
+addBox(goldenGate, 0, 9.7, 0, 320, 0.35, 1.1, materials.gold, false);
 // Twin support pylons now stand outside the driving/walking surface.
 for (const z of [-25, 25]) {
   addBox(goldenGate, 0, 8, z, 13, 112, 10, materials.gold, false);
@@ -700,8 +700,8 @@ for (const z of [-25, 25]) {
   addBox(goldenGate, 5, 8, z, 4, 112, 4, materials.gold, false);
 }
 const mainCablePoints = [
-  new THREE.Vector3(-380, 27, -25), new THREE.Vector3(0, 120, -25),
-  new THREE.Vector3(380, 27, -25)
+  new THREE.Vector3(-150, 27, -25), new THREE.Vector3(0, 120, -25),
+  new THREE.Vector3(150, 27, -25)
 ];
 const cableCurve = new THREE.CatmullRomCurve3(mainCablePoints);
 const mainCable = new THREE.Mesh(new THREE.TubeGeometry(cableCurve, 100, 1.35, 8, false), materials.gold);
@@ -712,8 +712,8 @@ for (const zSide of [-25, 25]) {
   const sideCurve = new THREE.CatmullRomCurve3(sidePoints);
   goldenGate.add(new THREE.Mesh(new THREE.TubeGeometry(sideCurve, 100, 1.15, 8, false), materials.gold));
 }
-for (let x = -360; x <= 360; x += 18) {
-  const t = Math.abs(x) / 380;
+for (let x = -145; x <= 145; x += 18) {
+  const t = Math.abs(x) / 150;
   const y = 27 + 93 * Math.sin((1 - t) * Math.PI / 2);
   for (const z of [-25, 25]) {
     const hanger = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, Math.max(2, y - 12), 6), materials.gold);
@@ -721,7 +721,7 @@ for (let x = -360; x <= 360; x += 18) {
     goldenGate.add(hanger);
   }
 }
-for (let x = -360; x <= 360; x += 30) {
+for (let x = -150; x <= 150; x += 30) {
   addBox(goldenGate, x, 11.2, 0, 0.5, 0.2, 34, materials.roadLine, false);
 }
 addLabel("GOLDEN GATE BRIDGE", -86, 92, 432);
@@ -1027,8 +1027,8 @@ function isOverBridgeDeck(position: THREE.Vector3): boolean {
   // Test in bridge-local coordinates so rotation and world scaling are handled.
   bridgeFloorProbe.copy(position);
   goldenGate.worldToLocal(bridgeFloorProbe);
-  return Math.abs(bridgeFloorProbe.x) <= 760 * 0.64 / 2 &&
-    Math.abs(bridgeFloorProbe.z) <= 34 * 1.6 / 2;
+  return Math.abs(bridgeFloorProbe.x) <= 320 / 2 - 1 &&
+    Math.abs(bridgeFloorProbe.z) <= 34 / 2 - 1;
 }
 
 function getElevatedRoadFloor(position: THREE.Vector3): number | null {
@@ -1180,7 +1180,7 @@ function animate() {
   candidate.copy(camera.position);
   candidate.y += velocity.y * dt;
   const landFloor = 5.12 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE;
-  const bridgeDeckFloor = 9.5 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE;
+  const bridgeDeckFloor = 11 * WORLD_SCALE + PLAYER_HEIGHT * 0.72 + TERRAIN_FLOOR_CLEARANCE;
   const highwayFloor = getElevatedRoadFloor(candidate);
   const terrainFloor = isOverBridgeDeck(candidate)
     ? bridgeDeckFloor

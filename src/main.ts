@@ -1038,7 +1038,11 @@ function animate() {
     }
   }
   if (direction.lengthSq() > 0) direction.normalize();
-  const move = direction.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+  // Flight steering follows the camera's full look direction, including pitch.
+  // Walking remains level and follows yaw only.
+  const move = movementMode === "FLIGHT"
+    ? direction.clone().applyEuler(camera.rotation)
+    : direction.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
 
   if (movementMode === "FLIGHT") {
     const flightSpeed = keys.has("ControlLeft") ? 18 : boostActive ? 135 : 52;

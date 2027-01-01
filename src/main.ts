@@ -618,6 +618,7 @@ makeCity("NEO CITY", 265, 225, "future");
 // A dedicated harbor island sits southeast of San Francisco, with a sheltered
 // marina, working piers, waterfront warehouses, and a road loop.
 const harborIsland = makeIsland("AEGIS HARBOR", 50, 590, 165);
+harborIsland.rotation.y = -Math.PI / 2;
 const harborY = 5.75;
 
 // A broad waterfront promenade and a loop road leave clear space between blocks.

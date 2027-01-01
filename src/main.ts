@@ -346,7 +346,43 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
       if (style === "harbor") height += 38;
       if (style === "hills") height *= 0.78;
       if (style === "future") height += 72;
-      addBox(island, bx, baseY, bz, width, height, depth, random() > 0.45 ? materials.glass : materials.concrete);
+      const facadeMaterial = random() > 0.45 ? materials.glass : materials.concrete;
+      // Main structural mass is also the collision volume.
+      addBox(island, bx, baseY, bz, width, height, depth, facadeMaterial);
+
+      // Give every tower a designed silhouette instead of a plain flat roof.
+      const profile = Math.floor(random() * 4);
+      if (profile === 0) {
+        // Stepped crown with two progressively smaller upper floors.
+        addBox(island, bx, baseY + height, bz, width * 0.78, 7, depth * 0.78, materials.dark);
+        addBox(island, bx, baseY + height + 7, bz, width * 0.52, 10, depth * 0.52, facadeMaterial);
+        addBox(island, bx, baseY + height + 17, bz, width * 0.3, 5, depth * 0.3, materials.cyan);
+      } else if (profile === 1) {
+        // Sloped, faceted crown.
+        const crown = new THREE.Mesh(
+          new THREE.CylinderGeometry(Math.max(width, depth) * 0.08, Math.max(width, depth) * 0.62, 15, 4),
+          materials.dark
+        );
+        crown.position.set(bx, baseY + height + 7.5, bz);
+        crown.rotation.y = Math.PI / 4;
+        crown.castShadow = true;
+        island.add(crown);
+      } else if (profile === 2) {
+        // Twin rooftop shoulders and a raised central lantern.
+        addBox(island, bx - width * 0.28, baseY + height, bz, width * 0.34, 8, depth * 0.82, materials.dark);
+        addBox(island, bx + width * 0.28, baseY + height, bz, width * 0.34, 8, depth * 0.82, materials.dark);
+        addBox(island, bx, baseY + height + 8, bz, width * 0.28, 12, depth * 0.3, materials.cyan);
+      } else {
+        // Offset penthouse creates an asymmetrical roofline.
+        addBox(island, bx + width * 0.16, baseY + height, bz - depth * 0.12, width * 0.48, 13, depth * 0.55, materials.dark);
+      }
+
+      // Facade fins and a recessed-looking entrance podium add depth.
+      for (const side of [-1, 1]) {
+        const fin = addBox(island, bx + side * (width * 0.43), baseY + 2, bz - depth * 0.505, 1.2, height * 0.82, 1.1, style === "future" ? materials.cyan : materials.dark);
+        fin.castShadow = true;
+      }
+      addBox(island, bx, baseY, bz + depth * 0.51, width * 0.52, 5, 1.8, materials.dark);
 
       // Repeating illuminated window bands make each tower readable from the air.
       const columns = Math.max(2, Math.floor(width / 5));
@@ -574,6 +610,11 @@ const goldenGate = new THREE.Group();
 goldenGate.position.set(0, 0, -120);
 world.add(goldenGate);
 addBox(goldenGate, 0, 8, 0, 760, 3, 22, materials.road);
+// Bridge guardrails prevent walking or flying straight off the deck.
+for (const side of [-1, 1]) {
+  addBox(goldenGate, 0, 11, side * 10.5, 760, 4.5, 0.9, materials.dark);
+  addBox(goldenGate, 0, 15.5, side * 10.5, 760, 0.55, 1.2, materials.gold);
+}
 addBox(goldenGate, 0, 9.7, 0, 760, 0.35, 1.1, materials.gold);
 for (const x of [-255, 255]) {
   addBox(goldenGate, x, 8, 0, 13, 112, 14, materials.gold);
@@ -621,8 +662,20 @@ function addHighway(name: string, points: THREE.Vector3[]) {
     const length = delta.length();
     const segment = addBox(roadGroup, mid.x, mid.y, mid.z, 18, 2.2, length, materials.road);
     segment.rotation.y = Math.atan2(delta.x, delta.z);
+
+    // Continuous raised guardrails on both edges of the elevated road.
+    const heading = Math.atan2(delta.x, delta.z);
+    for (const side of [-1, 1]) {
+      const offsetX = Math.cos(heading) * side * 9.2;
+      const offsetZ = -Math.sin(heading) * side * 9.2;
+      const rail = addBox(roadGroup, mid.x + offsetX, mid.y + 2.2, mid.z + offsetZ, 0.9, 4.5, length, materials.dark);
+      rail.rotation.y = heading;
+      const railCap = addBox(roadGroup, mid.x + offsetX, mid.y + 6.7, mid.z + offsetZ, 1.2, 0.55, length, materials.cyan);
+      railCap.rotation.y = heading;
+    }
+
     const centerLine = addBox(roadGroup, mid.x, mid.y + 1.15, mid.z, 0.6, 0.12, length * 0.94, materials.roadLine);
-    centerLine.rotation.y = Math.atan2(delta.x, delta.z);
+    centerLine.rotation.y = heading;
     // Support piers appear only on long water crossings.
     if (length > 180) {
       const count = Math.floor(length / 75);

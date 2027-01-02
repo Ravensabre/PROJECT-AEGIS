@@ -189,8 +189,8 @@ const materials = {
   // Splatting blends grass, soil and rock from a procedural mask in the terrain shader.
 
   sand: new THREE.MeshStandardMaterial({ color: 0xb7a47a, map: sandTexture, roughnessMap: sandTexture, bumpMap: sandTexture, bumpScale: 0.12, roughness: 1 }),
-  road: new THREE.MeshStandardMaterial({ color: 0x202b35, map: asphaltTexture, roughnessMap: asphaltTexture, bumpMap: asphaltTexture, bumpScale: 0.035, roughness: 0.94 }),
-  roadLine: new THREE.MeshBasicMaterial({ color: 0xe8d99b }),
+  road: new THREE.MeshStandardMaterial({ color: 0x596168, map: asphaltTexture, roughnessMap: asphaltTexture, bumpMap: asphaltTexture, bumpScale: 0.025, roughness: 0.97, metalness: 0 }),
+  roadLine: new THREE.MeshStandardMaterial({ color: 0xc9b77d, roughness: 0.88, metalness: 0 }),
   glass: new THREE.MeshStandardMaterial({ color: 0x527f98, metalness: 0.42, roughness: 0.2, emissive: 0x102b3b, emissiveIntensity: 0.28 }),
   concrete: new THREE.MeshStandardMaterial({ color: 0x8799a5, map: concreteTexture, roughnessMap: concreteTexture, bumpMap: concreteTexture, bumpScale: 0.055, metalness: 0.18, roughness: 0.76 }),
   dark: new THREE.MeshStandardMaterial({ color: 0x304454, metalness: 0.62, roughness: 0.32 }),
@@ -223,7 +223,9 @@ materials.land.onBeforeCompile = (shader) => {
       float soilMask = smoothstep(0.18, 0.62, broadNoise + 0.25);
       vec3 groundBlend = mix(grassLayer, soilLayer, soilMask * 0.42);
       groundBlend = mix(groundBlend, rockLayer, edgeMask * 0.48);
-      diffuseColor.rgb *= groundBlend;
+      // The standard map chunk has already applied landTexture. Replace that
+      // darkened result with the blended layers instead of multiplying twice.
+      diffuseColor.rgb = groundBlend * vec3(0.88, 0.96, 0.84);
     #endif`
   );
 };
@@ -674,21 +676,46 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
   const laneMin = -4;
   const laneMax = 4;
   const roadWidth = 12;
+  const roadDashMatrices: THREE.Matrix4[] = [];
+  const roadDashDummy = new THREE.Object3D();
   for (let lane = laneMin; lane <= laneMax; lane++) {
     const offset = lane * blockSize;
     if (Math.abs(offset) > roadLimit - 20) continue;
     const halfLength = Math.sqrt(Math.max(0, roadLimit * roadLimit - offset * offset));
     addBox(island, offset, baseY, 0, roadWidth, 0.16, halfLength * 2, materials.road);
     addBox(island, 0, baseY, offset, halfLength * 2, 0.16, roadWidth, materials.road);
+
+    // Dashed center markings are batched per city to avoid hundreds of draw calls.
+    for (let along = -halfLength + 14; along < halfLength - 10; along += 27) {
+      roadDashDummy.position.set(offset, baseY + 0.115, along);
+      roadDashDummy.rotation.set(0, 0, 0);
+      roadDashDummy.scale.set(0.22, 0.035, 4.8);
+      roadDashDummy.updateMatrix();
+      roadDashMatrices.push(roadDashDummy.matrix.clone());
+
+      roadDashDummy.position.set(along, baseY + 0.115, offset);
+      roadDashDummy.rotation.set(0, Math.PI / 2, 0);
+      roadDashDummy.updateMatrix();
+      roadDashMatrices.push(roadDashDummy.matrix.clone());
+    }
+
     for (let block = laneMin; block < laneMax; block++) {
       const center = (block + 0.5) * blockSize;
       const length = blockSize - roadWidth - 2;
-      const sidewalk = roadWidth / 2 + 2.2;
-      addBox(island, offset + sidewalk, baseY + 0.08, center, 2.2, 0.18, length, materials.concrete);
-      addBox(island, offset - sidewalk, baseY + 0.08, center, 2.2, 0.18, length, materials.concrete);
-      addBox(island, center, baseY + 0.08, offset + sidewalk, length, 0.18, 2.2, materials.concrete);
-      addBox(island, center, baseY + 0.08, offset - sidewalk, length, 0.18, 2.2, materials.concrete);
+      const sidewalk = roadWidth / 2 + 3.1;
+      addBox(island, offset + sidewalk, baseY + 0.08, center, 3.2, 0.18, length, materials.concrete);
+      addBox(island, offset - sidewalk, baseY + 0.08, center, 3.2, 0.18, length, materials.concrete);
+      addBox(island, center, baseY + 0.08, offset + sidewalk, length, 0.18, 3.2, materials.concrete);
+      addBox(island, center, baseY + 0.08, offset - sidewalk, length, 0.18, 3.2, materials.concrete);
     }
+  }
+  if (roadDashMatrices.length) {
+    const dashGeometry = new THREE.BoxGeometry(1, 1, 1);
+    const roadDashes = new THREE.InstancedMesh(dashGeometry, materials.roadLine, roadDashMatrices.length);
+    roadDashMatrices.forEach((matrix, index) => roadDashes.setMatrixAt(index, matrix));
+    roadDashes.instanceMatrix.needsUpdate = true;
+    roadDashes.receiveShadow = true;
+    island.add(roadDashes);
   }
 
   let seed = Math.abs(Math.floor(x * 17 + z * 31)) + 123;
@@ -924,7 +951,7 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
   const treeCount = 36;
   const trunkGeo = new THREE.CylinderGeometry(0.48, 0.9, 8, 9);
   const branchGeo = new THREE.CylinderGeometry(0.16, 0.28, 5.5, 7);
-  const leafGeo = new THREE.IcosahedronGeometry(4.6, 1);
+  const leafGeo = new THREE.SphereGeometry(4.3, 12, 9);
   const trunkBatch = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ color: 0x59402c, roughness: 0.96 }), treeCount);
   const branchBatch = new THREE.InstancedMesh(branchGeo, new THREE.MeshStandardMaterial({ color: 0x684a31, roughness: 1 }), treeCount * 4);
   const leafBatch = new THREE.InstancedMesh(leafGeo, new THREE.MeshStandardMaterial({ color: 0x416b42, roughness: 0.94 }), treeCount * 5);
@@ -1392,7 +1419,7 @@ const cloudMaterial = new THREE.ShaderMaterial({
       float sunlight = max(dot(normal, normalize(sunDirection)), 0.0);
       float underside = 0.46 + sunlight * 0.16;
       vec3 color = cloudColor * underside;
-      gl_FragColor = vec4(color, softEdge * 0.42);
+      gl_FragColor = vec4(color, softEdge * 0.24);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }
@@ -1405,22 +1432,22 @@ const cloudRandom = () => {
   cloudSeed = (cloudSeed * 1664525 + 1013904223) >>> 0;
   return cloudSeed / 4294967296;
 };
-for (let i = 0; i < 24; i++) {
+for (let i = 0; i < 12; i++) {
   const bank = new THREE.Group();
-  bank.position.set((cloudRandom() - 0.5) * 3750, 495 + cloudRandom() * 315, (cloudRandom() - 0.5) * 3750);
-  const puffCount = 8 + Math.floor(cloudRandom() * 6);
+  bank.position.set((cloudRandom() - 0.5) * 3750, 555 + cloudRandom() * 300, (cloudRandom() - 0.5) * 3750);
+  const puffCount = 6 + Math.floor(cloudRandom() * 4);
   for (let p = 0; p < puffCount; p++) {
     const puff = new THREE.Mesh(cloudGeometry, cloudMaterial);
-    const size = 36 + cloudRandom() * 63;
-    puff.scale.set(size * (1.35 + cloudRandom() * 0.45), size * (0.52 + cloudRandom() * 0.2), size * (0.9 + cloudRandom() * 0.5));
-    puff.position.set((cloudRandom() - 0.5) * 48, cloudRandom() * 9, (cloudRandom() - 0.5) * 30);
+    const size = 22 + cloudRandom() * 34;
+    puff.scale.set(size * (1.25 + cloudRandom() * 0.35), size * (0.48 + cloudRandom() * 0.16), size * (0.82 + cloudRandom() * 0.42));
+    puff.position.set((cloudRandom() - 0.5) * 40, cloudRandom() * 7, (cloudRandom() - 0.5) * 26);
     puff.castShadow = false;
     puff.receiveShadow = false;
     bank.add(puff);
   }
   // A broad, low layer gives each bank a connected cloud body.
   const body = new THREE.Mesh(cloudGeometry, cloudMaterial);
-  body.scale.set(105, 30, 72);
+  body.scale.set(68, 18, 46);
   body.position.y = -1.5;
   bank.add(body);
   bank.userData.drift = 3.0 + cloudRandom() * 4.8;

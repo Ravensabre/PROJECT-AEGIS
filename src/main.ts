@@ -629,7 +629,7 @@ function createRealisticTree(scale = 1): THREE.Group {
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.88, 9.5, 12, 5), bark);
   trunk.position.y = 4.75; trunk.castShadow = true; trunk.receiveShadow = true; tree.add(trunk);
   // Root buttresses blend the trunk into the ground instead of ending as a cylinder.
-  for (let i = 0; i < 5; i++) {
+  for (const i of [0, 1, 2, 3, 4]) {
     const root = new THREE.Mesh(new THREE.ConeGeometry(0.72, 2.3, 6), bark);
     const angle = i * Math.PI * 2 / 5;
     root.position.set(Math.cos(angle) * 0.62, 0.9, Math.sin(angle) * 0.62);

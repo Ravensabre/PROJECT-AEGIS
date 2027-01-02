@@ -266,6 +266,49 @@ function addLabel(text: string, x: number, y: number, z: number, color = "#9beaf
   world.add(sprite);
 }
 
+
+// Procedural architectural decals: district IDs, service markings and abstract insignia.
+function makeBuildingDecalTexture(label: string, accent: string, variant: number): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512; canvas.height = 192;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Could not create building decal texture.");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "rgba(3, 15, 24, 0.78)";
+  ctx.fillRect(8, 8, 496, 176);
+  ctx.strokeStyle = accent; ctx.lineWidth = 5; ctx.strokeRect(10, 10, 492, 172);
+  ctx.fillStyle = accent; ctx.fillRect(24, 25, 8, 142);
+  ctx.font = "700 47px Arial"; ctx.fillText(label, 52, 91);
+  ctx.font = "600 19px monospace"; ctx.fillStyle = "#c5e8f1";
+  ctx.fillText(variant % 2 ? "AUTHORIZED DISTRICT // AEGIS" : "URBAN INFRASTRUCTURE DIVISION", 54, 137);
+  ctx.strokeStyle = accent; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(390, 40); ctx.lineTo(465, 40); ctx.lineTo(465, 150); ctx.lineTo(390, 150); ctx.stroke();
+  ctx.beginPath();
+  if (variant % 3 === 0) {
+    ctx.moveTo(405, 130); ctx.lineTo(427, 58); ctx.lineTo(450, 130); ctx.closePath();
+  } else if (variant % 3 === 1) {
+    ctx.arc(427, 95, 31, 0, Math.PI * 2);
+    ctx.moveTo(427, 64); ctx.lineTo(427, 126);
+    ctx.moveTo(396, 95); ctx.lineTo(458, 95);
+  } else {
+    ctx.moveTo(400, 72); ctx.lineTo(454, 72); ctx.lineTo(427, 125); ctx.closePath();
+  }
+  ctx.stroke();
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return texture;
+}
+const decalTextures = [
+  makeBuildingDecalTexture("AEGIS // 07", "#4bdfff", 0),
+  makeBuildingDecalTexture("SECTOR // 12", "#e3b86d", 1),
+  makeBuildingDecalTexture("N-CITY // 04", "#b17cff", 2)
+];
+const decalMaterials = decalTextures.map((map) => new THREE.MeshBasicMaterial({
+  map, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  polygonOffset: true, polygonOffsetFactor: -2
+}));
+
 function makeIsland(name: string, x: number, z: number, radius: number) {
   const island = new THREE.Group();
   island.position.set(x, 0, z);
@@ -592,8 +635,6 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
   };
 
   const windowDummy = new THREE.Object3D();
-  const coolWindowMatrices: THREE.Matrix4[] = [];
-  const warmWindowMatrices: THREE.Matrix4[] = [];
   // Reusable facade modules are batched into instanced meshes to keep draw calls low.
   const facadeRibMatrices: THREE.Matrix4[] = [];
   const facadeBandMatrices: THREE.Matrix4[] = [];
@@ -769,19 +810,6 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
         }
       }
 
-      // Repeating illuminated window bands make each tower readable from the air.
-      const columns = Math.max(2, Math.floor(width / 5));
-      const rows = Math.min(12, Math.max(3, Math.floor(height / 11)));
-      for (let row = 0; row < rows; row++) {
-        for (let col = 0; col < columns; col++) {
-          const wx = bx - width * 0.32 + col * (width * 0.64 / Math.max(1, columns - 1));
-          const wy = baseY + 3.5 + row * Math.max(5, (height - 7) / rows);
-          windowDummy.position.set(wx, wy + 0.9, bz - depth / 2 - 0.11);
-          windowDummy.scale.set(1.15, 1.8, 0.16);
-          windowDummy.updateMatrix();
-          (random() > 0.22 ? coolWindowMatrices : warmWindowMatrices).push(windowDummy.matrix.clone());
-        }
-      }
       if (style === "future" || random() > 0.68) {
         addBox(island, bx, baseY + height, bz, width * 0.55, 2.2, depth * 0.55, materials.cyan);
       }
@@ -789,21 +817,30 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
         const roof = addBox(island, bx, baseY + height, bz, width * 0.7, 1.2, depth * 0.7, materials.dark);
         roof.castShadow = false;
       }
+
+      // Apply a small number of weathered identity decals to the building skin.
+      // They sit just off the wall to avoid z-fighting and are not collision geometry.
+      const decalMaterial = decalMaterials[style === "future" ? 2 : style === "harbor" ? 1 : Math.floor(random() * 2)];
+      const decalWidth = Math.min(15, Math.max(8, width * 0.48));
+      const decalHeight = decalWidth * 0.34;
+      const decalY = baseY + Math.min(height - 8, Math.max(9, height * (0.28 + random() * 0.34)));
+      const frontDecal = new THREE.Mesh(new THREE.PlaneGeometry(decalWidth, decalHeight), decalMaterial);
+      frontDecal.position.set(bx + (random() - 0.5) * width * 0.18, decalY, bz - depth / 2 - 0.16);
+      frontDecal.renderOrder = 2;
+      island.add(frontDecal);
+      if (random() > 0.62) {
+        const sideDecal = new THREE.Mesh(new THREE.PlaneGeometry(decalWidth * 0.78, decalHeight * 0.78), decalMaterial);
+        sideDecal.position.set(bx + width / 2 + 0.16, baseY + Math.min(height - 7, height * 0.58), bz + (random() - 0.5) * depth * 0.2);
+        sideDecal.rotation.y = Math.PI / 2;
+        sideDecal.renderOrder = 2;
+        island.add(sideDecal);
+      }
+
     }
   }
 
-  // Batch thousands of repeated window panels into two GPU-instanced meshes per district.
+  // Batch reusable facade structure; illuminated window panels are intentionally omitted.
   const windowGeometry = new THREE.BoxGeometry(1, 1, 1);
-  if (coolWindowMatrices.length) {
-    const coolWindows = new THREE.InstancedMesh(windowGeometry, materials.window, coolWindowMatrices.length);
-    coolWindowMatrices.forEach((matrix, index) => coolWindows.setMatrixAt(index, matrix));
-    coolWindows.castShadow = false; coolWindows.receiveShadow = true; island.add(coolWindows);
-  }
-  if (warmWindowMatrices.length) {
-    const warmWindows = new THREE.InstancedMesh(windowGeometry, materials.warmWindow, warmWindowMatrices.length);
-    warmWindowMatrices.forEach((matrix, index) => warmWindows.setMatrixAt(index, matrix));
-    warmWindows.castShadow = false; warmWindows.receiveShadow = true; island.add(warmWindows);
-  }
   if (facadeRibMatrices.length) {
     const facadeRibs = new THREE.InstancedMesh(windowGeometry, materials.dark, facadeRibMatrices.length);
     facadeRibMatrices.forEach((matrix, index) => facadeRibs.setMatrixAt(index, matrix));

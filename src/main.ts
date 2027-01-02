@@ -181,9 +181,13 @@ const landTexture = makeProceduralSurface("#d0d5c7", 101, 10, 10);
 const sandTexture = makeProceduralSurface("#d8c69c", 202, 7, 7);
 const asphaltTexture = makeProceduralSurface("#858b91", 303, 5, 5);
 const concreteTexture = makeProceduralSurface("#c0c8ce", 404, 6, 6);
+const soilTexture = makeProceduralSurface("#8b7655", 505, 8, 8);
+const rockTexture = makeProceduralSurface("#777b78", 606, 9, 9);
 
 const materials = {
   land: new THREE.MeshStandardMaterial({ color: 0x526d62, map: landTexture, roughnessMap: landTexture, bumpMap: landTexture, bumpScale: 0.07, roughness: 0.96 }),
+  // Splatting blends grass, soil and rock from a procedural mask in the terrain shader.
+
   sand: new THREE.MeshStandardMaterial({ color: 0xb7a47a, map: sandTexture, roughnessMap: sandTexture, bumpMap: sandTexture, bumpScale: 0.12, roughness: 1 }),
   road: new THREE.MeshStandardMaterial({ color: 0x202b35, map: asphaltTexture, roughnessMap: asphaltTexture, bumpMap: asphaltTexture, bumpScale: 0.035, roughness: 0.94 }),
   roadLine: new THREE.MeshBasicMaterial({ color: 0xe8d99b }),
@@ -196,6 +200,34 @@ const materials = {
   gold: new THREE.MeshStandardMaterial({ color: 0xc99b54, metalness: 0.75, roughness: 0.24 }),
   green: new THREE.MeshStandardMaterial({ color: 0x315c45, roughness: 1 })
 };
+
+// Terrain texture splatting: irregular noise masks blend three surface layers.
+materials.land.onBeforeCompile = (shader) => {
+  shader.uniforms.splatGrass = { value: landTexture };
+  shader.uniforms.splatSoil = { value: soilTexture };
+  shader.uniforms.splatRock = { value: rockTexture };
+  shader.fragmentShader = shader.fragmentShader.replace(
+    "#include <common>",
+    "#include <common>\nuniform sampler2D splatGrass;\nuniform sampler2D splatSoil;\nuniform sampler2D splatRock;"
+  );
+  shader.fragmentShader = shader.fragmentShader.replace(
+    "#include <map_fragment>",
+    `#ifdef USE_MAP
+      vec2 splatUv = vMapUv;
+      vec3 grassLayer = texture2D(splatGrass, splatUv * 1.35).rgb;
+      vec3 soilLayer = texture2D(splatSoil, splatUv * 1.8).rgb;
+      vec3 rockLayer = texture2D(splatRock, splatUv * 1.55).rgb;
+      float broadNoise = sin(splatUv.x * 37.0 + sin(splatUv.y * 21.0)) *
+                         cos(splatUv.y * 31.0 + splatUv.x * 13.0);
+      float edgeMask = smoothstep(0.30, 0.49, length(splatUv - 0.5) + broadNoise * 0.025);
+      float soilMask = smoothstep(0.18, 0.62, broadNoise + 0.25);
+      vec3 groundBlend = mix(grassLayer, soilLayer, soilMask * 0.42);
+      groundBlend = mix(groundBlend, rockLayer, edgeMask * 0.48);
+      diffuseColor.rgb *= groundBlend;
+    #endif`
+  );
+};
+materials.land.needsUpdate = true;
 
 const collisionMeshes: THREE.Mesh[] = [];
 const islandGroundRegions: { x: number; z: number; radius: number; coastline: number[] }[] = [];

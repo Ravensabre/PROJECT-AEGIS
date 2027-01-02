@@ -347,6 +347,74 @@ function makeIsland(name: string, x: number, z: number, radius: number) {
   top.receiveShadow = true;
   island.add(top);
 
+  // Lightweight instanced 3D grass: two crossed blades per tuft.
+  const bladeGeometry = new THREE.BufferGeometry();
+  bladeGeometry.setAttribute("position", new THREE.Float32BufferAttribute([
+    -0.09, 0, 0, 0.09, 0, 0, -0.025, 0.82, 0,
+    0.09, 0, 0, 0.025, 0.82, 0, -0.025, 0.82, 0
+  ], 3));
+  bladeGeometry.setIndex([0, 1, 2, 3, 4, 5]);
+  bladeGeometry.computeVertexNormals();
+  const crossedGrass = new THREE.Group();
+  const bladeA = new THREE.Mesh(bladeGeometry);
+  const bladeB = new THREE.Mesh(bladeGeometry);
+  bladeB.rotation.y = Math.PI / 2;
+  crossedGrass.add(bladeA, bladeB);
+  crossedGrass.updateMatrixWorld(true);
+  const grassGeometry = new THREE.BufferGeometry();
+  const positions: number[] = [];
+  const indices: number[] = [];
+  for (const blade of [bladeA, bladeB]) {
+    const offset = positions.length / 3;
+    const attr = blade.geometry.getAttribute("position");
+    for (let i = 0; i < attr.count; i++) {
+      const v = new THREE.Vector3().fromBufferAttribute(attr, i).applyMatrix4(blade.matrix);
+      positions.push(v.x, v.y, v.z);
+    }
+    const idx = blade.geometry.index!;
+    for (let i = 0; i < idx.count; i++) indices.push(offset + idx.getX(i));
+  }
+  grassGeometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  grassGeometry.setIndex(indices);
+  grassGeometry.computeVertexNormals();
+  const grassMaterial = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    vertexColors: true,
+    roughness: 1,
+    metalness: 0,
+    side: THREE.DoubleSide
+  });
+  const grassCount = Math.max(1800, Math.min(5200, Math.floor(radius * radius * 0.055)));
+  const grass = new THREE.InstancedMesh(grassGeometry, grassMaterial, grassCount);
+  grass.name = name + " 3D grass";
+  grass.frustumCulled = true;
+  const dummy = new THREE.Object3D();
+  const bladeColor = new THREE.Color();
+  for (let i = 0; i < grassCount; i++) {
+    const angle = random() * Math.PI * 2;
+    const radial = Math.sqrt(random()) * radius * 0.82;
+    const coastIndex = Math.floor((angle / (Math.PI * 2)) * segments) % segments;
+    const maxRadius = radiusAt(coastIndex, 0.84);
+    const rr = Math.min(radial, maxRadius);
+    const px = Math.cos(angle) * rr;
+    const pz = Math.sin(angle) * rr;
+    dummy.position.set(px, 5.15, pz);
+    dummy.rotation.y = random() * Math.PI * 2;
+    const height = 0.48 + random() * 0.72;
+    const width = 0.65 + random() * 0.8;
+    dummy.scale.set(width, height, width);
+    dummy.updateMatrix();
+    grass.setMatrixAt(i, dummy.matrix);
+    const shade = 0.72 + random() * 0.48;
+    bladeColor.setRGB(0.34 * shade, 0.68 * shade, 0.25 * shade);
+    grass.setColorAt(i, bladeColor);
+  }
+  grass.instanceMatrix.needsUpdate = true;
+  if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
+  grass.castShadow = false;
+  grass.receiveShadow = false;
+  island.add(grass);
+
   addLabel(name, x, 48, z - radius * 0.55);
   return island;
 }

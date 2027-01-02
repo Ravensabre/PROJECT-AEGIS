@@ -184,6 +184,70 @@ const concreteTexture = makeProceduralSurface("#c0c8ce", 404, 6, 6);
 const soilTexture = makeProceduralSurface("#8b7655", 505, 8, 8);
 const rockTexture = makeProceduralSurface("#777b78", 606, 9, 9);
 
+// Distinct facade surfaces: subtle brick courses, pale render and weathered stone.
+// These are generated locally so the game does not depend on external texture hosts.
+function makeFacadeTexture(kind: "brick" | "plaster" | "stone", base: string, seed: number): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512; canvas.height = 512;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Could not create facade texture.");
+  ctx.fillStyle = base; ctx.fillRect(0, 0, 512, 512);
+  let state = seed >>> 0;
+  const rand = () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 4294967296; };
+  if (kind === "brick") {
+    const mortar = "#b8b0a2";
+    ctx.fillStyle = mortar;
+    for (let row = 0; row < 18; row++) {
+      const y = row * 29;
+      const offset = row % 2 ? -30 : 0;
+      for (let col = -1; col < 9; col++) {
+        const x = col * 64 + offset;
+        const shade = 0.88 + rand() * 0.22;
+        ctx.fillStyle = `rgba(255,255,255,${(shade - 0.88) * 0.22})`;
+        ctx.fillRect(x + 2, y + 2, 60, 25);
+        ctx.fillStyle = `rgba(30,22,18,${0.035 + rand() * 0.045})`;
+        ctx.fillRect(x + 2, y + 2, 60, 25);
+      }
+    }
+    ctx.strokeStyle = "rgba(39,34,29,0.25)";
+    ctx.lineWidth = 2;
+    for (let y = 0; y <= 512; y += 29) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
+    }
+    for (let row = 0; row < 18; row++) {
+      const y = row * 29;
+      const offset = row % 2 ? -30 : 0;
+      for (let col = -1; col < 9; col++) {
+        const x = col * 64 + offset;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 29); ctx.stroke();
+      }
+    }
+  } else {
+    for (let i = 0; i < 5200; i++) {
+      const shade = rand() > 0.5 ? 255 : 20;
+      ctx.fillStyle = `rgba(${shade},${shade},${shade},${0.018 + rand() * 0.055})`;
+      const size = kind === "stone" ? 1 + rand() * 5 : 0.5 + rand() * 2;
+      ctx.fillRect(rand() * 512, rand() * 512, size, size);
+    }
+    if (kind === "stone") {
+      ctx.strokeStyle = "rgba(35,42,43,0.10)";
+      ctx.lineWidth = 1;
+      for (let y = 42; y < 512; y += 86 + rand() * 24) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y + (rand() - 0.5) * 12); ctx.stroke();
+      }
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping; texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(1.8, 2.4);
+  texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return texture;
+}
+const brickFacadeTexture = makeFacadeTexture("brick", "#956b55", 707);
+const plasterFacadeTexture = makeFacadeTexture("plaster", "#c6bca7", 808);
+const stoneFacadeTexture = makeFacadeTexture("stone", "#858b89", 909);
+
 const materials = {
   land: new THREE.MeshStandardMaterial({ color: 0x526d62, map: landTexture, roughnessMap: landTexture, bumpMap: landTexture, bumpScale: 0.07, roughness: 0.96 }),
   // Splatting blends grass, soil and rock from a procedural mask in the terrain shader.
@@ -193,6 +257,9 @@ const materials = {
   roadLine: new THREE.MeshStandardMaterial({ color: 0xc9b77d, roughness: 0.88, metalness: 0 }),
   glass: new THREE.MeshStandardMaterial({ color: 0x527f98, metalness: 0.42, roughness: 0.2, emissive: 0x102b3b, emissiveIntensity: 0.28 }),
   concrete: new THREE.MeshStandardMaterial({ color: 0x8799a5, map: concreteTexture, roughnessMap: concreteTexture, bumpMap: concreteTexture, bumpScale: 0.055, metalness: 0.18, roughness: 0.76 }),
+  brick: new THREE.MeshStandardMaterial({ color: 0xffffff, map: brickFacadeTexture, roughnessMap: brickFacadeTexture, bumpMap: brickFacadeTexture, bumpScale: 0.035, roughness: 0.94 }),
+  plaster: new THREE.MeshStandardMaterial({ color: 0xffffff, map: plasterFacadeTexture, roughnessMap: plasterFacadeTexture, bumpMap: plasterFacadeTexture, bumpScale: 0.018, roughness: 0.9 }),
+  stone: new THREE.MeshStandardMaterial({ color: 0xffffff, map: stoneFacadeTexture, roughnessMap: stoneFacadeTexture, bumpMap: stoneFacadeTexture, bumpScale: 0.045, metalness: 0.04, roughness: 0.88 }),
   dark: new THREE.MeshStandardMaterial({ color: 0x304454, metalness: 0.62, roughness: 0.32 }),
   window: new THREE.MeshStandardMaterial({ color: 0x9bdcf2, emissive: 0x397b9b, emissiveIntensity: 0.85, metalness: 0.25, roughness: 0.18 }),
   warmWindow: new THREE.MeshStandardMaterial({ color: 0xffd99a, emissive: 0xb87932, emissiveIntensity: 0.55, roughness: 0.35 }),
@@ -774,7 +841,12 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
           const hw = style === "harbor" ? 14 + random() * 5 : 15 + random() * 5;
           const hd = 14 + random() * 6;
           const hh = style === "hills" ? 12 + random() * 13 : style === "harbor" ? 22 + random() * 18 : 16 + random() * 22;
-          const houseMat = style === "hills" ? (random() > 0.5 ? materials.sand : materials.concrete) : materials.concrete;
+          const houseRoll = random();
+          const houseMat = style === "hills"
+            ? (houseRoll > 0.68 ? materials.brick : houseRoll > 0.34 ? materials.plaster : materials.sand)
+            : style === "harbor"
+              ? (houseRoll > 0.55 ? materials.brick : materials.concrete)
+              : (houseRoll > 0.62 ? materials.brick : materials.concrete);
           addBox(island, hx, baseY, hz, hw, hh, hd, houseMat);
           if (style === "hills") {
             const roof = new THREE.Mesh(new THREE.ConeGeometry(hw * 0.72, 7, 4), materials.dark);
@@ -801,7 +873,14 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
       if (style === "future") height += districtRadius < 210 ? 92 : 34;
       if (tile === "midrise") height *= style === "future" ? 0.78 : 0.68;
       if (style === "harbor") height *= 1.08;
-      const facadeMaterial = random() > 0.45 ? materials.glass : materials.concrete;
+      const facadeRoll = random();
+      const facadeMaterial = style === "future"
+        ? (facadeRoll > 0.30 ? materials.glass : materials.concrete)
+        : style === "harbor"
+          ? (facadeRoll > 0.58 ? materials.glass : facadeRoll > 0.27 ? materials.concrete : materials.brick)
+          : style === "hills"
+            ? (facadeRoll > 0.72 ? materials.glass : facadeRoll > 0.38 ? materials.plaster : materials.brick)
+            : (facadeRoll > 0.52 ? materials.glass : facadeRoll > 0.25 ? materials.concrete : materials.stone);
       // Main structural mass is also the collision volume.
       addBox(island, bx, baseY, bz, width, height, depth, facadeMaterial);
 

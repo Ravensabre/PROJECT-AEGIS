@@ -594,6 +594,10 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
   const windowDummy = new THREE.Object3D();
   const coolWindowMatrices: THREE.Matrix4[] = [];
   const warmWindowMatrices: THREE.Matrix4[] = [];
+  // Reusable facade modules are batched into instanced meshes to keep draw calls low.
+  const facadeRibMatrices: THREE.Matrix4[] = [];
+  const facadeBandMatrices: THREE.Matrix4[] = [];
+  const facadeBalconyMatrices: THREE.Matrix4[] = [];
   const cityTiles = generateCityWFC(random, style, blockSize);
 
 
@@ -714,6 +718,57 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
       }
       addBox(island, bx, baseY, bz + depth * 0.51, width * 0.52, 5, 1.8, materials.dark);
 
+      // Modular facade kit: vertical mullions, floor ledges and optional balcony trays.
+      // Every module is placed on all four elevations, so buildings read as complete 3D structures.
+      const ribCount = Math.max(2, Math.floor(width / 9));
+      const ribMaterialOffset = style === "future" ? 0.9 : 1;
+      for (const face of [-1, 1]) {
+        for (let rib = 0; rib <= ribCount; rib++) {
+          const localX = -width * 0.46 + (width * 0.92 * rib / ribCount);
+          windowDummy.position.set(bx + localX, baseY + height * 0.5, bz + face * (depth * 0.505));
+          windowDummy.rotation.set(0, 0, 0);
+          windowDummy.scale.set(0.72, height * 0.96, 0.62);
+          windowDummy.updateMatrix();
+          facadeRibMatrices.push(windowDummy.matrix.clone());
+        }
+        const sideRibCount = Math.max(2, Math.floor(depth / 9));
+        for (let rib = 0; rib <= sideRibCount; rib++) {
+          const localZ = -depth * 0.46 + (depth * 0.92 * rib / sideRibCount);
+          windowDummy.position.set(bx + face * (width * 0.505), baseY + height * 0.5, bz + localZ);
+          windowDummy.rotation.set(0, Math.PI / 2, 0);
+          windowDummy.scale.set(0.72, height * 0.96, 0.62);
+          windowDummy.updateMatrix();
+          facadeRibMatrices.push(windowDummy.matrix.clone());
+        }
+      }
+      const floorSpacing = style === "future" ? 8 : 11;
+      for (let level = floorSpacing; level < height - 3; level += floorSpacing) {
+        for (const face of [-1, 1]) {
+          windowDummy.position.set(bx, baseY + level, bz + face * (depth * 0.51));
+          windowDummy.rotation.set(0, 0, 0);
+          windowDummy.scale.set(width * 1.025, 0.42, 0.9);
+          windowDummy.updateMatrix();
+          facadeBandMatrices.push(windowDummy.matrix.clone());
+          windowDummy.position.set(bx + face * (width * 0.51), baseY + level, bz);
+          windowDummy.rotation.set(0, Math.PI / 2, 0);
+          windowDummy.scale.set(depth * 1.025, 0.42, 0.9);
+          windowDummy.updateMatrix();
+          facadeBandMatrices.push(windowDummy.matrix.clone());
+        }
+      }
+      if (random() > 0.48) {
+        const balconyLevels = Math.max(2, Math.floor(height / 34));
+        for (let level = 1; level <= balconyLevels; level++) {
+          const balconyY = baseY + Math.min(height - 8, level * height / (balconyLevels + 1));
+          const balconyWidth = Math.min(7.5, width * 0.32);
+          windowDummy.position.set(bx + (random() - 0.5) * width * 0.24, balconyY, bz - depth * 0.53);
+          windowDummy.rotation.set(0, 0, 0);
+          windowDummy.scale.set(balconyWidth, 0.72, 2.4);
+          windowDummy.updateMatrix();
+          facadeBalconyMatrices.push(windowDummy.matrix.clone());
+        }
+      }
+
       // Repeating illuminated window bands make each tower readable from the air.
       const columns = Math.max(2, Math.floor(width / 5));
       const rows = Math.min(12, Math.max(3, Math.floor(height / 11)));
@@ -748,6 +803,21 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
     const warmWindows = new THREE.InstancedMesh(windowGeometry, materials.warmWindow, warmWindowMatrices.length);
     warmWindowMatrices.forEach((matrix, index) => warmWindows.setMatrixAt(index, matrix));
     warmWindows.castShadow = false; warmWindows.receiveShadow = true; island.add(warmWindows);
+  }
+  if (facadeRibMatrices.length) {
+    const facadeRibs = new THREE.InstancedMesh(windowGeometry, materials.dark, facadeRibMatrices.length);
+    facadeRibMatrices.forEach((matrix, index) => facadeRibs.setMatrixAt(index, matrix));
+    facadeRibs.castShadow = true; facadeRibs.receiveShadow = true; island.add(facadeRibs);
+  }
+  if (facadeBandMatrices.length) {
+    const facadeBands = new THREE.InstancedMesh(windowGeometry, style === "future" ? materials.cyan : materials.gold, facadeBandMatrices.length);
+    facadeBandMatrices.forEach((matrix, index) => facadeBands.setMatrixAt(index, matrix));
+    facadeBands.castShadow = false; facadeBands.receiveShadow = true; island.add(facadeBands);
+  }
+  if (facadeBalconyMatrices.length) {
+    const balconies = new THREE.InstancedMesh(windowGeometry, materials.concrete, facadeBalconyMatrices.length);
+    facadeBalconyMatrices.forEach((matrix, index) => balconies.setMatrixAt(index, matrix));
+    balconies.castShadow = true; balconies.receiveShadow = true; island.add(balconies);
   }
 
   // Residential blocks are now selected by the WFC grid above.

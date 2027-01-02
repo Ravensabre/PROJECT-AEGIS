@@ -599,6 +599,36 @@ function generateCityWFC(
   return domains.map(column => column.map(domain => domain[0] ?? "midrise"));
 }
 
+// Shared procedural tree builder for park specimens.
+function createRealisticTree(scale = 1): THREE.Group {
+  const tree = new THREE.Group();
+  const bark = new THREE.MeshStandardMaterial({ color: 0x60452f, roughness: 1 });
+  const leaves = [
+    new THREE.MeshStandardMaterial({ color: 0x365f3d, roughness: 0.96 }),
+    new THREE.MeshStandardMaterial({ color: 0x477449, roughness: 0.96 }),
+    new THREE.MeshStandardMaterial({ color: 0x587f4d, roughness: 0.96 })
+  ];
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.78, 8.5, 9), bark);
+  trunk.position.y = 4.25; trunk.castShadow = true; trunk.receiveShadow = true; tree.add(trunk);
+  for (let i = 0; i < 4; i++) {
+    const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.23, 4.2, 7), bark);
+    const angle = i * Math.PI / 2 + 0.35;
+    branch.position.set(Math.cos(angle) * 1.25, 6.5, Math.sin(angle) * 1.25);
+    branch.rotation.z = Math.cos(angle) * -0.62;
+    branch.rotation.x = Math.sin(angle) * 0.62;
+    branch.castShadow = true; tree.add(branch);
+  }
+  for (let i = 0; i < 7; i++) {
+    const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(3.25 + (i % 3) * 0.42, 1), leaves[i % leaves.length]);
+    const angle = i * 2.399;
+    crown.position.set(Math.cos(angle) * (i % 2 ? 2.05 : 1.2), 8.1 + (i % 3) * 1.55, Math.sin(angle) * (i % 2 ? 2.05 : 1.2));
+    crown.scale.set(1.0 + (i % 2) * 0.12, 0.92 + (i % 3) * 0.08, 1.0);
+    crown.castShadow = true; crown.receiveShadow = true; tree.add(crown);
+  }
+  tree.scale.setScalar(scale);
+  return tree;
+}
+
 function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" | "hills" | "future") {
   // Larger landmass gives each city room for a true downtown, midtown and outer ring.
   const radius = 420;
@@ -665,11 +695,9 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
           for (let p = 0; p < treeCount; p++) {
             const tx = bx + (random() - 0.5) * (parkW - 10);
             const tz = bz + (random() - 0.5) * (parkD - 10);
-            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.85, 4.5, 7), materials.gold);
-            trunk.position.set(tx, baseY + 2.5, tz);
-            const crown = new THREE.Mesh(new THREE.SphereGeometry(3.2 + random(), 8, 7), materials.green);
-            crown.position.set(tx, baseY + 6, tz);
-            island.add(trunk, crown);
+            const tree = createRealisticTree(1.05 + random() * 0.5);
+            tree.position.set(tx, baseY + 0.15, tz);
+            island.add(tree);
           }
         } else {
           // Small civic square with an offset planted strip, not a repeated round island.
@@ -859,20 +887,48 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
 
   // Residential blocks are now selected by the WFC grid above.
 
-  // GPU-instanced foliage batches repeated suburb detail into two draw calls per district.
+  // Realistic layered tree silhouettes: tapered trunks, visible branches and clustered crowns.
   const treeCount = 36;
-  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.65, 0.85, 5, 7), materials.gold, treeCount);
-  const crowns = new THREE.InstancedMesh(new THREE.SphereGeometry(3.8, 8, 7), materials.green, treeCount);
+  const trunkGeo = new THREE.CylinderGeometry(0.48, 0.9, 8, 9);
+  const branchGeo = new THREE.CylinderGeometry(0.16, 0.28, 5.5, 7);
+  const leafGeo = new THREE.IcosahedronGeometry(4.6, 1);
+  const trunkBatch = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ color: 0x59402c, roughness: 0.96 }), treeCount);
+  const branchBatch = new THREE.InstancedMesh(branchGeo, new THREE.MeshStandardMaterial({ color: 0x684a31, roughness: 1 }), treeCount * 4);
+  const leafBatch = new THREE.InstancedMesh(leafGeo, new THREE.MeshStandardMaterial({ color: 0x416b42, roughness: 0.94 }), treeCount * 5);
   const treeDummy = new THREE.Object3D();
+  const branchStart = new THREE.Vector3(), branchEnd = new THREE.Vector3(), branchDirection = new THREE.Vector3();
+  const branchUp = new THREE.Vector3(0, 1, 0);
   for (let i = 0; i < treeCount; i++) {
-    const angle = (i / treeCount) * Math.PI * 2;
+    const angle = (i / treeCount) * Math.PI * 2 + random() * 0.18;
     const radius = 220 + random() * 100;
     const tx = Math.cos(angle) * radius, tz = Math.sin(angle) * radius;
-    treeDummy.position.set(tx, baseY + 2.5, tz); treeDummy.scale.setScalar(1); treeDummy.updateMatrix(); trunks.setMatrixAt(i, treeDummy.matrix);
-    treeDummy.position.set(tx, baseY + 7, tz); treeDummy.scale.setScalar(0.8 + random() * 0.55); treeDummy.updateMatrix(); crowns.setMatrixAt(i, treeDummy.matrix);
+    const scale = 0.82 + random() * 0.58;
+    treeDummy.position.set(tx, baseY + 4 * scale, tz);
+    treeDummy.scale.set(scale, scale, scale); treeDummy.rotation.set(0, random() * Math.PI, 0);
+    treeDummy.updateMatrix(); trunkBatch.setMatrixAt(i, treeDummy.matrix);
+    for (let b = 0; b < 4; b++) {
+      const a = b * Math.PI / 2 + random() * 0.35;
+      branchStart.set(tx, baseY + (3.2 + random() * 1.8) * scale, tz);
+      branchEnd.set(tx + Math.cos(a) * 3.1 * scale, baseY + (7 + random() * 2) * scale, tz + Math.sin(a) * 3.1 * scale);
+      branchDirection.subVectors(branchEnd, branchStart);
+      treeDummy.position.copy(branchStart).add(branchEnd).multiplyScalar(0.5);
+      treeDummy.quaternion.setFromUnitVectors(branchUp, branchDirection.clone().normalize());
+      treeDummy.scale.set(scale, branchDirection.length() / 5.5, scale);
+      treeDummy.updateMatrix(); branchBatch.setMatrixAt(i * 4 + b, treeDummy.matrix);
+    }
+    for (let c = 0; c < 5; c++) {
+      const a = c * Math.PI * 2 / 5;
+      treeDummy.position.set(tx + Math.cos(a) * 2.2 * scale, baseY + (8.1 + (c % 2) * 1.3) * scale, tz + Math.sin(a) * 2.2 * scale);
+      treeDummy.rotation.set(random() * 0.4, random() * Math.PI, random() * 0.4);
+      treeDummy.scale.set((0.82 + random() * 0.3) * scale, (0.95 + random() * 0.35) * scale, (0.82 + random() * 0.3) * scale);
+      treeDummy.updateMatrix(); leafBatch.setMatrixAt(i * 5 + c, treeDummy.matrix);
+      const foliageColor = new THREE.Color().setHSL(0.29 + random() * 0.055, 0.34 + random() * 0.16, 0.25 + random() * 0.12);
+      leafBatch.setColorAt(i * 5 + c, foliageColor);
+    }
   }
-  trunks.castShadow = true; trunks.receiveShadow = true; crowns.castShadow = true; crowns.receiveShadow = true;
-  island.add(trunks, crowns);
+  trunkBatch.castShadow = true; branchBatch.castShadow = true; leafBatch.castShadow = true;
+  trunkBatch.receiveShadow = true; leafBatch.receiveShadow = true;
+  island.add(trunkBatch, branchBatch, leafBatch);
 
   // The main clipped street grid also serves the outer residential districts.
 
@@ -995,6 +1051,59 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
   return island;
 }
 
+// Lightweight rigged pedestrians with a simple walking cycle and waypoint-based crowd motion.
+type CrowdAgent = { root: THREE.Group; leftArm: THREE.Group; rightArm: THREE.Group; leftLeg: THREE.Group; rightLeg: THREE.Group; phase: number; speed: number; route: THREE.Vector3[]; target: number; turn: number };
+const crowdAgents: CrowdAgent[] = [];
+const crowdPalette = [0x34495e, 0x6b5140, 0x3d5960, 0x5a465f, 0x53634a, 0x77716a];
+function createPedestrian(seed: number): CrowdAgent {
+  const root = new THREE.Group();
+  const outfit = new THREE.MeshStandardMaterial({ color: crowdPalette[seed % crowdPalette.length], roughness: 0.88 });
+  const trim = new THREE.MeshStandardMaterial({ color: seed % 2 ? 0xc5a878 : 0x9bb7c4, roughness: 0.72 });
+  const skin = new THREE.MeshStandardMaterial({ color: [0xb98260, 0xd0a17e, 0x8f6048, 0xe0b995][seed % 4], roughness: 0.92 });
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.36, 0.65, 4, 8), outfit);
+  torso.position.y = 1.28; root.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), skin);
+  head.position.y = 2.02; root.add(head);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.245, 9, 7, 0, Math.PI * 2, 0, Math.PI * 0.55), new THREE.MeshStandardMaterial({ color: seed % 2 ? 0x332820 : 0x4a3429 }));
+  hair.position.y = 2.08; root.add(hair);
+  const makeLimb = (length: number, material: THREE.Material) => {
+    const pivot = new THREE.Group();
+    const limb = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, length * 0.62, 3, 6), material);
+    limb.position.y = -length * 0.45; pivot.add(limb);
+    return pivot;
+  };
+  const leftArm = makeLimb(0.58, outfit), rightArm = makeLimb(0.58, outfit);
+  leftArm.position.set(-0.43, 1.62, 0); rightArm.position.set(0.43, 1.62, 0);
+  const leftLeg = makeLimb(0.72, trim), rightLeg = makeLimb(0.72, trim);
+  leftLeg.position.set(-0.19, 0.92, 0); rightLeg.position.set(0.19, 0.92, 0);
+  root.add(leftArm, rightArm, leftLeg, rightLeg);
+  const shoeMat = new THREE.MeshStandardMaterial({ color: 0x202832, roughness: 0.9 });
+  for (const side of [-1, 1]) {
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.36), shoeMat);
+    shoe.position.set(side * 0.19, 0.12, -0.09); root.add(shoe);
+  }
+  root.traverse(o => { if (o instanceof THREE.Mesh) { o.castShadow = true; o.receiveShadow = true; } });
+  return { root, leftArm, rightArm, leftLeg, rightLeg, phase: seed * 1.73, speed: 1.8 + (seed % 5) * 0.16, route: [], target: 1, turn: 0 };
+}
+function addCityCrowd(island: THREE.Group, seed: number) {
+  // Sidewalk loop routes stay outside the dense building parcels and road lanes.
+  const loop = [
+    new THREE.Vector3(-315, 6.2, -315), new THREE.Vector3(315, 6.2, -315),
+    new THREE.Vector3(315, 6.2, 315), new THREE.Vector3(-315, 6.2, 315)
+  ];
+  for (let i = 0; i < 18; i++) {
+    const agent = createPedestrian(seed + i);
+    const t = (i / 18) * 4;
+    const edge = Math.floor(t), blend = t - edge;
+    agent.root.position.copy(loop[edge]).lerp(loop[(edge + 1) % 4], blend);
+    agent.route = loop.map(v => v.clone());
+    agent.target = (edge + 1) % 4;
+    agent.root.scale.setScalar(0.88 + (i % 4) * 0.07);
+    island.add(agent.root);
+    crowdAgents.push(agent);
+  }
+}
+
 // The AEGIS estate sits on its own central island.
 const estate = makeIsland("AEGIS ESTATE", 0, -900, 210);
 addBox(estate, 0, 5.75, -42, 62, 22, 34, materials.concrete);
@@ -1025,6 +1134,10 @@ makeCity("MANHATTAN", -265, -205, "dense");
 makeCity("HONG KONG", 265, -205, "harbor");
 makeCity("SAN FRANCISCO", -265, 225, "hills");
 makeCity("NEO CITY", 265, 225, "future");
+addCityCrowd(world.children.find(o => o instanceof THREE.Group && o.position.x === -265 && o.position.z === -205) as THREE.Group, 11);
+addCityCrowd(world.children.find(o => o instanceof THREE.Group && o.position.x === 265 && o.position.z === -205) as THREE.Group, 37);
+addCityCrowd(world.children.find(o => o instanceof THREE.Group && o.position.x === -265 && o.position.z === 225) as THREE.Group, 63);
+addCityCrowd(world.children.find(o => o instanceof THREE.Group && o.position.x === 265 && o.position.z === 225) as THREE.Group, 89);
 
 // A dedicated harbor island sits southeast of San Francisco, with a sheltered
 // marina, working piers, waterfront warehouses, and a road loop.
@@ -1486,10 +1599,31 @@ function rechargeAtNearbyStation() {
   const positionEl = document.querySelector<HTMLElement>("#position-value");
   const linkEl = document.querySelector<HTMLElement>("#camera-link");
 
+function updateCrowds(dt: number) {
+  for (const agent of crowdAgents) {
+    const target = agent.route[agent.target];
+    const delta = target.clone().sub(agent.root.position);
+    delta.y = 0;
+    if (delta.length() < 4) agent.target = (agent.target + 1) % agent.route.length;
+    else {
+      delta.normalize();
+      agent.root.position.addScaledVector(delta, agent.speed * dt);
+      agent.root.rotation.y = Math.atan2(delta.x, delta.z);
+      agent.phase += dt * agent.speed * 5.2;
+      const swing = Math.sin(agent.phase) * 0.48;
+      agent.leftArm.rotation.x = swing;
+      agent.rightArm.rotation.x = -swing;
+      agent.leftLeg.rotation.x = -swing;
+      agent.rightLeg.rotation.x = swing;
+    }
+  }
+}
+
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.04);
   waveMaterial.uniforms.uTime.value += dt;
+  updateCrowds(dt);
   for (const bank of cloudBanks) {
     bank.position.x += bank.userData.drift * dt;
     if (bank.position.x > 2040) bank.position.x = -2040;

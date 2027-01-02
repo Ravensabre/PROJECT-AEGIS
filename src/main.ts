@@ -1088,12 +1088,12 @@ function createPedestrian(seed: number): CrowdAgent {
 function addCityCrowd(island: THREE.Group, seed: number) {
   // Sidewalk loop routes stay outside the dense building parcels and road lanes.
   const loop = [
-    new THREE.Vector3(-315, 6.2, -315), new THREE.Vector3(315, 6.2, -315),
-    new THREE.Vector3(315, 6.2, 315), new THREE.Vector3(-315, 6.2, 315)
+    new THREE.Vector3(-272.2, 6.2, -272.2), new THREE.Vector3(272.2, 6.2, -272.2),
+    new THREE.Vector3(272.2, 6.2, 272.2), new THREE.Vector3(-272.2, 6.2, 272.2)
   ];
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < 10; i++) {
     const agent = createPedestrian(seed + i);
-    const t = (i / 18) * 4;
+    const t = (i / 10) * 4;
     const edge = Math.floor(t), blend = t - edge;
     agent.root.position.copy(loop[edge]).lerp(loop[(edge + 1) % 4], blend);
     agent.route = loop.map(v => v.clone());

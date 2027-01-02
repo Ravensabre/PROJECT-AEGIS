@@ -12,7 +12,7 @@ if (!app) throw new Error("Application root #app was not found.");
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9dbbc9);
-scene.fog = new THREE.Fog(0x8bb7d0, 1650, 6200);
+scene.fog = new THREE.Fog(0x9dbbc9, 2100, 6200);
 
 const camera = new THREE.PerspectiveCamera(76, window.innerWidth / window.innerHeight, 0.1, 10000);
 camera.position.set(0, 20, 0); // Replaced by the selected spawn location before play begins.
@@ -55,9 +55,9 @@ sun.position.set(-1080, 765, 990);
 sun.castShadow = true;
 sun.shadow.mapSize.set(4096, 4096);
 sun.shadow.camera.left = -1650;
-sun.shadow.camera.right = 2100;
-sun.shadow.camera.top = 2100;
-sun.shadow.camera.bottom = -2100;
+sun.shadow.camera.right = 1650;
+sun.shadow.camera.top = 1650;
+sun.shadow.camera.bottom = -1650;
 sun.shadow.camera.near = 1;
 sun.shadow.camera.far = 5200;
 sun.shadow.bias = -0.00015;

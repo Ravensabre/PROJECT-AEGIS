@@ -134,11 +134,41 @@ function makeProceduralSurface(base: string, seed: number, repeatX = 8, repeatY 
   ctx.fillStyle = base; ctx.fillRect(0, 0, 256, 256);
   let state = seed >>> 0;
   const rand = () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 4294967296; };
-  for (let i = 0; i < 2200; i++) {
-    const shade = Math.floor(105 + rand() * 90);
-    ctx.fillStyle = `rgba(${shade},${shade},${shade},${0.025 + rand() * 0.09})`;
-    const size = 1 + rand() * 3.5;
+  // Broad, low-contrast color variation prevents the ground from looking flat.
+  for (let i = 0; i < 95; i++) {
+    const x = rand() * 256, y = rand() * 256;
+    const radius = 5 + rand() * 24;
+    const shade = Math.floor(75 + rand() * 90);
+    ctx.fillStyle = `rgba(${shade},${shade},${shade},${0.035 + rand() * 0.055})`;
+    ctx.beginPath();
+    ctx.ellipse(x, y, radius * (0.7 + rand()), radius * (0.45 + rand() * 0.6), rand() * Math.PI, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Fine grain gives grass, sand, asphalt and concrete a tactile surface.
+  for (let i = 0; i < 5200; i++) {
+    const shade = Math.floor(85 + rand() * 105);
+    ctx.fillStyle = `rgba(${shade},${shade},${shade},${0.035 + rand() * 0.11})`;
+    const size = 0.5 + rand() * 2.2;
     ctx.fillRect(rand() * 256, rand() * 256, size, size);
+  }
+  // Tiny directional grass blades and darker ground flecks.
+  if (base === "#d0d5c7") {
+    for (let i = 0; i < 1800; i++) {
+      const x = rand() * 256, y = rand() * 256;
+      const green = Math.floor(65 + rand() * 65);
+      ctx.strokeStyle = `rgba(${green - 12},${green + 18},${green - 5},${0.12 + rand() * 0.2})`;
+      ctx.lineWidth = 0.45 + rand() * 0.65;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + (rand() - 0.5) * 2.5, y - 1 - rand() * 4);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 75; i++) {
+      ctx.fillStyle = `rgba(89,105,77,${0.08 + rand() * 0.08})`;
+      ctx.beginPath();
+      ctx.ellipse(rand() * 256, rand() * 256, 3 + rand() * 12, 2 + rand() * 7, rand() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -234,6 +264,7 @@ function makeIsland(name: string, x: number, z: number, radius: number) {
 
   // The submerged rock foundation follows the same irregular coastline.
   const basePositions: number[] = [];
+  const baseUvs: number[] = [];
   const baseIndices: number[] = [];
   for (let ring = 0; ring < 3; ring++) {
     const y = [-13, -5, 2.8][ring];
@@ -241,7 +272,9 @@ function makeIsland(name: string, x: number, z: number, radius: number) {
     for (let i = 0; i < segments; i++) {
       const a = (i / segments) * Math.PI * 2;
       const rr = radiusAt(i, scale);
-      basePositions.push(Math.cos(a) * rr, y, Math.sin(a) * rr);
+      const px = Math.cos(a) * rr, pz = Math.sin(a) * rr;
+      basePositions.push(px, y, pz);
+      baseUvs.push(px / (radius * 2) + 0.5, pz / (radius * 2) + 0.5);
     }
   }
   for (let ring = 0; ring < 2; ring++) {
@@ -256,6 +289,7 @@ function makeIsland(name: string, x: number, z: number, radius: number) {
   }
   const baseGeometry = new THREE.BufferGeometry();
   baseGeometry.setAttribute("position", new THREE.Float32BufferAttribute(basePositions, 3));
+  baseGeometry.setAttribute("uv", new THREE.Float32BufferAttribute(baseUvs, 2));
   baseGeometry.setIndex(baseIndices);
   baseGeometry.computeVertexNormals();
   const base = new THREE.Mesh(baseGeometry, materials.sand);
@@ -265,6 +299,7 @@ function makeIsland(name: string, x: number, z: number, radius: number) {
 
   // A sloping sandy beach band sits between the waterline and grassy interior.
   const shorePositions: number[] = [];
+  const shoreUvs: number[] = [];
   const shoreIndices: number[] = [];
   for (let ring = 0; ring < 2; ring++) {
     const scale = ring === 0 ? 1.0 : 0.87;
@@ -272,7 +307,9 @@ function makeIsland(name: string, x: number, z: number, radius: number) {
     for (let i = 0; i < segments; i++) {
       const a = (i / segments) * Math.PI * 2;
       const rr = radiusAt(i, scale);
-      shorePositions.push(Math.cos(a) * rr, y, Math.sin(a) * rr);
+      const px = Math.cos(a) * rr, pz = Math.sin(a) * rr;
+      shorePositions.push(px, y, pz);
+      shoreUvs.push(px / (radius * 2) + 0.5, pz / (radius * 2) + 0.5);
     }
   }
   for (let i = 0; i < segments; i++) {
@@ -281,6 +318,7 @@ function makeIsland(name: string, x: number, z: number, radius: number) {
   }
   const shoreGeometry = new THREE.BufferGeometry();
   shoreGeometry.setAttribute("position", new THREE.Float32BufferAttribute(shorePositions, 3));
+  shoreGeometry.setAttribute("uv", new THREE.Float32BufferAttribute(shoreUvs, 2));
   shoreGeometry.setIndex(shoreIndices);
   shoreGeometry.computeVertexNormals();
   const shore = new THREE.Mesh(shoreGeometry, materials.sand);
@@ -289,15 +327,19 @@ function makeIsland(name: string, x: number, z: number, radius: number) {
 
   // Irregular grassy top, triangulated from a center point to the coastline.
   const landPositions = [0, 5.12, 0];
+  const landUvs = [0.5, 0.5];
   const landIndices: number[] = [];
   for (let i = 0; i < segments; i++) {
     const a = (i / segments) * Math.PI * 2;
     const rr = radiusAt(i, 0.87);
-    landPositions.push(Math.cos(a) * rr, 5.12, Math.sin(a) * rr);
+    const px = Math.cos(a) * rr, pz = Math.sin(a) * rr;
+    landPositions.push(px, 5.12, pz);
+    landUvs.push(px / (radius * 2) + 0.5, pz / (radius * 2) + 0.5);
     landIndices.push(0, ((i + 1) % segments) + 1, i + 1);
   }
   const landGeometry = new THREE.BufferGeometry();
   landGeometry.setAttribute("position", new THREE.Float32BufferAttribute(landPositions, 3));
+  landGeometry.setAttribute("uv", new THREE.Float32BufferAttribute(landUvs, 2));
   landGeometry.setIndex(landIndices);
   landGeometry.computeVertexNormals();
   const top = new THREE.Mesh(landGeometry, materials.land);

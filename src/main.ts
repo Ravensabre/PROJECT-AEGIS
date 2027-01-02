@@ -702,6 +702,12 @@ function makeCity(name: string, x: number, z: number, style: "dense" | "harbor" 
     }
 
     addLabel("AEGIS TOWER", x, 330, z - 8);
+    // Public recharge point at the base plaza of AEGIS Tower.
+    addBox(island, 43, baseY, 36, 12, 0.55, 12, materials.dark);
+    addBox(island, 43, baseY + 0.3, 36, 9, 0.2, 9, materials.cyan);
+    addBox(island, 43, baseY + 0.45, 30.5, 2.4, 3.8, 1.4, materials.glass);
+    addBox(island, 43, baseY + 2.5, 30.5, 3, 0.35, 1.7, materials.cyan);
+    addLabel("SUIT RECHARGE", x + 43, 24, z + 36);
   }
 
   if (style === "harbor") {
@@ -748,6 +754,12 @@ addBox(estate, -9, 10, -24, 20, 13, 2, materials.glass);
 addBox(estate, 0, 5.75, 16, 58, 0.5, 44, materials.road);
 addBox(estate, 0, 6.1, 16, 44, 0.25, 30, materials.cyan);
 addLabel("PRIVATE LANDING PAD", 0, 38, 16);
+// Estate suit-recharge station beside the private landing pad.
+addBox(estate, 25, 5.78, 16, 10, 0.45, 10, materials.dark);
+addBox(estate, 25, 6.02, 16, 7.5, 0.18, 7.5, materials.cyan);
+addBox(estate, 25, 6.2, 11, 2.2, 3.2, 1.2, materials.glass);
+addBox(estate, 25, 8.0, 11, 2.8, 0.35, 1.5, materials.cyan);
+addLabel("SUIT RECHARGE", 25, 15, 16);
 // Estate glazing and a clearly marked hangar entrance.
 for (const x of [-20, -7, 7, 20]) {
   addBox(estate, x, 11, -59.2, 7, 9, 0.35, materials.window);
@@ -932,7 +944,7 @@ const cloudMaterial = new THREE.ShaderMaterial({
   depthWrite: false,
   side: THREE.DoubleSide,
   uniforms: {
-    cloudColor: { value: new THREE.Color(0xf7fbff) },
+    cloudColor: { value: new THREE.Color(0xc4d2dc) },
     sunDirection: { value: new THREE.Vector3(-0.55, 0.72, 0.42).normalize() }
   },
   vertexShader: `
@@ -956,9 +968,9 @@ const cloudMaterial = new THREE.ShaderMaterial({
       float facing = max(dot(normal, viewDir), 0.0);
       float softEdge = smoothstep(0.015, 0.58, facing);
       float sunlight = max(dot(normal, normalize(sunDirection)), 0.0);
-      float underside = 0.72 + sunlight * 0.34;
+      float underside = 0.46 + sunlight * 0.16;
       vec3 color = cloudColor * underside;
-      gl_FragColor = vec4(color, softEdge * 0.82);
+      gl_FragColor = vec4(color, softEdge * 0.42);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }
@@ -1058,6 +1070,10 @@ let pointerLocked = false;
 window.addEventListener("keydown", (event) => {
   keys.add(event.code);
   if (event.repeat) return;
+  if (event.code === "KeyQ") {
+    rechargeAtNearbyStation();
+    return;
+  }
   if (event.code === "KeyH" && flightPowerState !== "OFF") {
     movementMode = "FLIGHT";
   }
@@ -1190,6 +1206,21 @@ let suitIntegrity = 100;
 let suitPower = 100;
 let auxiliaryPower = 35;
 let flightPowerState: "PRIMARY" | "AUXILIARY" | "OFF" = "PRIMARY";
+
+const rechargeStations = [
+  { name: "AEGIS ESTATE", x: 25 * WORLD_SCALE, z: (-900 + 16) * WORLD_SCALE },
+  { name: "AEGIS TOWER", x: (-265 + 43) * WORLD_SCALE, z: (-205 + 36) * WORLD_SCALE }
+];
+const interactionPrompt = document.querySelector<HTMLElement>("#interaction-prompt");
+let nearbyRechargeStation: string | null = null;
+
+function rechargeAtNearbyStation() {
+  if (!nearbyRechargeStation) return;
+  suitPower = 100;
+  auxiliaryPower = 35;
+  flightPowerState = "PRIMARY";
+  if (interactionPrompt) interactionPrompt.textContent = `${nearbyRechargeStation} // SUIT POWER RESTORED`;
+}
   const altitudeEl = document.querySelector<HTMLElement>("#altitude-value");
   const speedEl = document.querySelector<HTMLElement>("#speed-value");
   const headingEl = document.querySelector<HTMLElement>("#heading-value");
@@ -1318,6 +1349,19 @@ function animate() {
   }
 
   const speedNow = velocity.length();
+  nearbyRechargeStation = null;
+  for (const station of rechargeStations) {
+    const dx = camera.position.x - station.x;
+    const dz = camera.position.z - station.z;
+    if (Math.hypot(dx, dz) <= 34 * WORLD_SCALE) {
+      nearbyRechargeStation = station.name;
+      break;
+    }
+  }
+  if (interactionPrompt) {
+    interactionPrompt.classList.toggle("visible", nearbyRechargeStation !== null);
+    if (nearbyRechargeStation) interactionPrompt.textContent = `PRESS Q TO RECHARGE // ${nearbyRechargeStation}`;
+  }
   if (suitPanel) {
     suitPanel.classList.toggle("critical", suitIntegrity <= 35);
     suitPanel.classList.toggle("low-power", suitPower <= 20 && flightPowerState === "PRIMARY");

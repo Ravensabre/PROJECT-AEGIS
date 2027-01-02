@@ -602,27 +602,60 @@ function generateCityWFC(
 // Shared procedural tree builder for park specimens.
 function createRealisticTree(scale = 1): THREE.Group {
   const tree = new THREE.Group();
-  const bark = new THREE.MeshStandardMaterial({ color: 0x60452f, roughness: 1 });
-  const leaves = [
-    new THREE.MeshStandardMaterial({ color: 0x365f3d, roughness: 0.96 }),
-    new THREE.MeshStandardMaterial({ color: 0x477449, roughness: 0.96 }),
-    new THREE.MeshStandardMaterial({ color: 0x587f4d, roughness: 0.96 })
+  // Procedural bark texture gives the trunk subtle vertical grain and natural color variation.
+  const barkCanvas = document.createElement("canvas");
+  barkCanvas.width = 128; barkCanvas.height = 256;
+  const barkCtx = barkCanvas.getContext("2d");
+  if (barkCtx) {
+    barkCtx.fillStyle = "#59412f"; barkCtx.fillRect(0, 0, 128, 256);
+    for (let i = 0; i < 260; i++) {
+      const x = Math.random() * 128;
+      barkCtx.strokeStyle = i % 3 ? "rgba(25,18,12,0.20)" : "rgba(174,132,83,0.18)";
+      barkCtx.lineWidth = 0.5 + Math.random() * 2.2;
+      barkCtx.beginPath(); barkCtx.moveTo(x, 0); barkCtx.bezierCurveTo(x - 7, 80, x + 8, 170, x + (Math.random() - 0.5) * 8, 256); barkCtx.stroke();
+    }
+  }
+  const barkTexture = new THREE.CanvasTexture(barkCanvas);
+  barkTexture.colorSpace = THREE.SRGBColorSpace;
+  barkTexture.wrapS = THREE.RepeatWrapping; barkTexture.wrapT = THREE.RepeatWrapping;
+  barkTexture.repeat.set(1.5, 1);
+  const bark = new THREE.MeshStandardMaterial({ map: barkTexture, color: 0xffffff, roughness: 1 });
+  const leafMaterials = [
+    new THREE.MeshStandardMaterial({ color: 0x294f32, roughness: 0.98 }),
+    new THREE.MeshStandardMaterial({ color: 0x37663b, roughness: 0.98 }),
+    new THREE.MeshStandardMaterial({ color: 0x477747, roughness: 0.98 }),
+    new THREE.MeshStandardMaterial({ color: 0x5b854b, roughness: 0.98 })
   ];
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.78, 8.5, 9), bark);
-  trunk.position.y = 4.25; trunk.castShadow = true; trunk.receiveShadow = true; tree.add(trunk);
-  for (let i = 0; i < 4; i++) {
-    const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.23, 4.2, 7), bark);
-    const angle = i * Math.PI / 2 + 0.35;
-    branch.position.set(Math.cos(angle) * 1.25, 6.5, Math.sin(angle) * 1.25);
-    branch.rotation.z = Math.cos(angle) * -0.62;
-    branch.rotation.x = Math.sin(angle) * 0.62;
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.88, 9.5, 12, 5), bark);
+  trunk.position.y = 4.75; trunk.castShadow = true; trunk.receiveShadow = true; tree.add(trunk);
+  // Root buttresses blend the trunk into the ground instead of ending as a cylinder.
+  for ((let i = 0; i < 5; i++)) {
+    const root = new THREE.Mesh(new THREE.ConeGeometry(0.72, 2.3, 6), bark);
+    const angle = i * Math.PI * 2 / 5;
+    root.position.set(Math.cos(angle) * 0.62, 0.9, Math.sin(angle) * 0.62);
+    root.rotation.z = Math.cos(angle) * 0.55;
+    root.rotation.x = -Math.sin(angle) * 0.55;
+    root.scale.set(0.72, 1, 0.72); root.castShadow = true; tree.add(root);
+  }
+  const up = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i < 8; i++) {
+    const angle = i * 2.399;
+    const startPoint = new THREE.Vector3(Math.cos(angle) * 0.16, 4.2 + (i % 3) * 0.7, Math.sin(angle) * 0.16);
+    const endPoint = new THREE.Vector3(Math.cos(angle) * (2.7 + (i % 3) * 0.3), 6.5 + (i % 4) * 0.65, Math.sin(angle) * (2.7 + (i % 3) * 0.3));
+    const vector = endPoint.clone().sub(startPoint);
+    const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.22, vector.length(), 7), bark);
+    branch.position.copy(startPoint).add(endPoint).multiplyScalar(0.5);
+    branch.quaternion.setFromUnitVectors(up, vector.normalize());
     branch.castShadow = true; tree.add(branch);
   }
-  for (let i = 0; i < 7; i++) {
-    const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(3.25 + (i % 3) * 0.42, 1), leaves[i % leaves.length]);
+  // Overlapping, irregular leaf clusters form a broad organic crown with a broken silhouette.
+  for (let i = 0; i < 19; i++) {
     const angle = i * 2.399;
-    crown.position.set(Math.cos(angle) * (i % 2 ? 2.05 : 1.2), 8.1 + (i % 3) * 1.55, Math.sin(angle) * (i % 2 ? 2.05 : 1.2));
-    crown.scale.set(1.0 + (i % 2) * 0.12, 0.92 + (i % 3) * 0.08, 1.0);
+    const ring = i < 11 ? 2.0 : 1.0;
+    const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(2.45 + (i % 4) * 0.42, 2), leafMaterials[i % leafMaterials.length]);
+    crown.position.set(Math.cos(angle) * ring, 7.9 + (i % 5) * 1.0, Math.sin(angle) * ring);
+    crown.scale.set(0.95 + (i % 3) * 0.12, 0.78 + (i % 4) * 0.1, 0.9 + (i % 2) * 0.16);
+    crown.rotation.set((i % 3) * 0.17, angle, (i % 4) * 0.11);
     crown.castShadow = true; crown.receiveShadow = true; tree.add(crown);
   }
   tree.scale.setScalar(scale);
@@ -1057,34 +1090,55 @@ const crowdAgents: CrowdAgent[] = [];
 const crowdPalette = [0x34495e, 0x6b5140, 0x3d5960, 0x5a465f, 0x53634a, 0x77716a];
 function createPedestrian(seed: number): CrowdAgent {
   const root = new THREE.Group();
-  const outfit = new THREE.MeshStandardMaterial({ color: crowdPalette[seed % crowdPalette.length], roughness: 0.88 });
-  const trim = new THREE.MeshStandardMaterial({ color: seed % 2 ? 0xc5a878 : 0x9bb7c4, roughness: 0.72 });
-  const skin = new THREE.MeshStandardMaterial({ color: [0xb98260, 0xd0a17e, 0x8f6048, 0xe0b995][seed % 4], roughness: 0.92 });
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.36, 0.65, 4, 8), outfit);
-  torso.position.y = 1.28; root.add(torso);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), skin);
-  head.position.y = 2.02; root.add(head);
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.245, 9, 7, 0, Math.PI * 2, 0, Math.PI * 0.55), new THREE.MeshStandardMaterial({ color: seed % 2 ? 0x332820 : 0x4a3429 }));
-  hair.position.y = 2.08; root.add(hair);
-  const makeLimb = (length: number, material: THREE.Material) => {
+  const outfitColors = [0x283746, 0x625044, 0x394b50, 0x514052, 0x46543f, 0x77716a, 0x263c5a, 0x8a5a42];
+  const outfit = new THREE.MeshStandardMaterial({ color: outfitColors[seed % outfitColors.length], roughness: 0.9 });
+  const trousers = new THREE.MeshStandardMaterial({ color: [0x252b32, 0x39404a, 0x514b42, 0x303d36][seed % 4], roughness: 0.96 });
+  const skin = new THREE.MeshStandardMaterial({ color: [0xb98260, 0xd0a17e, 0x8f6048, 0xe0b995][seed % 4], roughness: 0.94 });
+  const hair = new THREE.MeshStandardMaterial({ color: [0x28221e, 0x4a3429, 0x8a7257, 0x302c2a][seed % 4], roughness: 0.98 });
+  const shoeMat = new THREE.MeshStandardMaterial({ color: 0x202329, roughness: 0.95 });
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.29, 0.58, 5, 10), outfit);
+  torso.position.y = 1.30; torso.castShadow = true; root.add(torso);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.12, 0.18, 8), skin);
+  neck.position.y = 1.78; root.add(neck);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.205, 14, 12), skin);
+  head.position.y = 1.98; head.scale.set(0.92, 1.12, 0.95); root.add(head);
+  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.211, 12, 9, 0, Math.PI * 2, 0, Math.PI * 0.48), hair);
+  hairCap.position.set(0, 2.045, -0.005); root.add(hairCap);
+  // Nose and ears give the small head silhouette more human proportions at street distance.
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.045, 7, 6), skin);
+  nose.position.set(0, 1.97, 0.19); nose.scale.set(0.65, 0.7, 1); root.add(nose);
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.055, 7, 6), skin);
+    ear.position.set(side * 0.195, 1.98, 0); root.add(ear);
+  }
+  const makeLimb = (length: number, radius: number, material: THREE.Material) => {
     const pivot = new THREE.Group();
-    const limb = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, length * 0.62, 3, 6), material);
-    limb.position.y = -length * 0.45; pivot.add(limb);
+    const limb = new THREE.Mesh(new THREE.CapsuleGeometry(radius, length * 0.62, 4, 8), material);
+    limb.position.y = -length * 0.43; limb.castShadow = true; pivot.add(limb);
+    const joint = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.03, 8, 7), material);
+    joint.position.y = -length * 0.84; pivot.add(joint);
     return pivot;
   };
-  const leftArm = makeLimb(0.58, outfit), rightArm = makeLimb(0.58, outfit);
-  leftArm.position.set(-0.43, 1.62, 0); rightArm.position.set(0.43, 1.62, 0);
-  const leftLeg = makeLimb(0.72, trim), rightLeg = makeLimb(0.72, trim);
-  leftLeg.position.set(-0.19, 0.92, 0); rightLeg.position.set(0.19, 0.92, 0);
+  const leftArm = makeLimb(0.62, 0.105, outfit), rightArm = makeLimb(0.62, 0.105, outfit);
+  leftArm.position.set(-0.36, 1.58, 0); rightArm.position.set(0.36, 1.58, 0);
+  const leftLeg = makeLimb(0.78, 0.125, trousers), rightLeg = makeLimb(0.78, 0.125, trousers);
+  leftLeg.position.set(-0.16, 0.94, 0); rightLeg.position.set(0.16, 0.94, 0);
   root.add(leftArm, rightArm, leftLeg, rightLeg);
-  const shoeMat = new THREE.MeshStandardMaterial({ color: 0x202832, roughness: 0.9 });
   for (const side of [-1, 1]) {
-    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.36), shoeMat);
-    shoe.position.set(side * 0.19, 0.12, -0.09); root.add(shoe);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.105, 8, 7), skin);
+    hand.position.set(side * 0.37, 0.83, 0.01); root.add(hand);
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.13, 0.38), shoeMat);
+    shoe.position.set(side * 0.16, 0.10, 0.055); root.add(shoe);
   }
+  // Subtle jacket seam/zipper and belt details break up the single-color torso.
+  const zipper = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.48, 0.012), new THREE.MeshStandardMaterial({ color: 0xb2b4ad, roughness: 0.7 }));
+  zipper.position.set(0, 1.32, 0.292); root.add(zipper);
+  const belt = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.07, 0.32), trousers);
+  belt.position.y = 0.98; root.add(belt);
   root.traverse(o => { if (o instanceof THREE.Mesh) { o.castShadow = true; o.receiveShadow = true; } });
-  return { root, leftArm, rightArm, leftLeg, rightLeg, phase: seed * 1.73, speed: 1.8 + (seed % 5) * 0.16, route: [], target: 1, turn: 0 };
+  return { root, leftArm, rightArm, leftLeg, rightLeg, phase: seed * 1.73, speed: 1.05 + (seed % 5) * 0.18, route: [], target: 1, turn: 0 };
 }
+
 function addCityCrowd(island: THREE.Group, seed: number) {
   // Sidewalk loop routes stay outside the dense building parcels and road lanes.
   const loop = [
@@ -1600,21 +1654,35 @@ function rechargeAtNearbyStation() {
   const linkEl = document.querySelector<HTMLElement>("#camera-link");
 
 function updateCrowds(dt: number) {
-  for (const agent of crowdAgents) {
+  for (let i = 0; i < crowdAgents.length; i++) {
+    const agent = crowdAgents[i];
     const target = agent.route[agent.target];
     const delta = target.clone().sub(agent.root.position);
     delta.y = 0;
-    if (delta.length() < 4) agent.target = (agent.target + 1) % agent.route.length;
+    if (delta.length() < 3.2) agent.target = (agent.target + 1) % agent.route.length;
     else {
       delta.normalize();
+      // Personal-space steering gently separates walkers travelling close together.
+      const separation = new THREE.Vector3();
+      for (let j = 0; j < crowdAgents.length; j++) {
+        if (i === j) continue;
+        const away = agent.root.position.clone().sub(crowdAgents[j].root.position);
+        away.y = 0;
+        const distance = away.length();
+        if (distance > 0.001 && distance < 2.1) separation.add(away.normalize().multiplyScalar((2.1 - distance) / 2.1));
+      }
+      if (separation.lengthSq() > 0.001) delta.add(separation.multiplyScalar(1.35)).normalize();
       agent.root.position.addScaledVector(delta, agent.speed * dt);
-      agent.root.rotation.y = Math.atan2(delta.x, delta.z);
-      agent.phase += dt * agent.speed * 5.2;
-      const swing = Math.sin(agent.phase) * 0.48;
+      const desiredYaw = Math.atan2(delta.x, delta.z);
+      const yawDiff = Math.atan2(Math.sin(desiredYaw - agent.root.rotation.y), Math.cos(desiredYaw - agent.root.rotation.y));
+      agent.root.rotation.y += THREE.MathUtils.clamp(yawDiff, -2.8 * dt, 2.8 * dt);
+      agent.phase += dt * agent.speed * 5.8;
+      const swing = Math.sin(agent.phase) * 0.34;
       agent.leftArm.rotation.x = swing;
       agent.rightArm.rotation.x = -swing;
       agent.leftLeg.rotation.x = -swing;
       agent.rightLeg.rotation.x = swing;
+      agent.root.position.y = 0.035 + Math.abs(Math.sin(agent.phase * 2)) * 0.025;
     }
   }
 }

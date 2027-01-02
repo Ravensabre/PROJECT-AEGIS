@@ -11,8 +11,8 @@ const app = document.querySelector<HTMLDivElement>("#app");
 if (!app) throw new Error("Application root #app was not found.");
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x8bb7d0);
-scene.fog = new THREE.Fog(0x8bb7d0, 1700, 5200);
+scene.background = new THREE.Color(0x9dbbc9);
+scene.fog = new THREE.Fog(0x8bb7d0, 1650, 6200);
 
 const camera = new THREE.PerspectiveCamera(76, window.innerWidth / window.innerHeight, 0.1, 10000);
 camera.position.set(0, 20, 0); // Replaced by the selected spawn location before play begins.
@@ -23,16 +23,16 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = 0.96;
 app.appendChild(renderer.domElement);
 
 // Cinematic HDR post-processing: restrained bloom and a cool-shadow / warm-highlight grade.
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.72, 0.62, 0.78);
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.16, 0.34, 0.92);
 composer.addPass(bloomPass);
 const colorGradePass = new ShaderPass({
-  uniforms: { tDiffuse: { value: null }, uSaturation: { value: 1.10 }, uContrast: { value: 1.075 }, uWarmth: { value: 0.035 } },
+  uniforms: { tDiffuse: { value: null }, uSaturation: { value: 0.96 }, uContrast: { value: 1.025 }, uWarmth: { value: 0.012 } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `
     uniform sampler2D tDiffuse; uniform float uSaturation; uniform float uContrast; uniform float uWarmth; varying vec2 vUv;
@@ -42,19 +42,19 @@ const colorGradePass = new ShaderPass({
       color = mix(vec3(luma), color, uSaturation);
       color = (color - 0.5) * uContrast + 0.5;
       color += vec3(uWarmth, uWarmth * 0.22, -uWarmth * 0.38) * smoothstep(0.25, 0.9, luma);
-      color *= vec3(0.985, 1.0, 1.025);
+      color *= vec3(1.0, 1.0, 1.0);
       gl_FragColor = vec4(max(color, 0.0), source.a);
     }`
 });
 composer.addPass(colorGradePass);
 composer.addPass(new OutputPass());
 
-scene.add(new THREE.HemisphereLight(0xc9e8ff, 0x344354, 2.1));
-const sun = new THREE.DirectionalLight(0xfff1d6, 3.2);
+scene.add(new THREE.HemisphereLight(0xe4f0f5, 0x55534b, 1.35));
+const sun = new THREE.DirectionalLight(0xfff5e8, 2.55);
 sun.position.set(-1080, 765, 990);
 sun.castShadow = true;
 sun.shadow.mapSize.set(4096, 4096);
-sun.shadow.camera.left = -2100;
+sun.shadow.camera.left = -1650;
 sun.shadow.camera.right = 2100;
 sun.shadow.camera.top = 2100;
 sun.shadow.camera.bottom = -2100;

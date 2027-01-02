@@ -753,13 +753,13 @@ addBox(estate, 0, 27.75, -42, 66, 2, 38, materials.dark);
 addBox(estate, -9, 10, -24, 20, 13, 2, materials.glass);
 addBox(estate, 0, 5.75, 16, 58, 0.5, 44, materials.road);
 addBox(estate, 0, 6.1, 16, 44, 0.25, 30, materials.cyan);
-addLabel("PRIVATE LANDING PAD", 0, 38, 16);
+addLabel("PRIVATE LANDING PAD", 0, 38, -900 + 16);
 // Estate suit-recharge station beside the private landing pad.
 addBox(estate, 25, 5.78, 16, 10, 0.45, 10, materials.dark);
 addBox(estate, 25, 6.02, 16, 7.5, 0.18, 7.5, materials.cyan);
 addBox(estate, 25, 6.2, 11, 2.2, 3.2, 1.2, materials.glass);
 addBox(estate, 25, 8.0, 11, 2.8, 0.35, 1.5, materials.cyan);
-addLabel("SUIT RECHARGE", 25, 15, 16);
+addLabel("SUIT RECHARGE", 25, 15, -900 + 16);
 // Estate glazing and a clearly marked hangar entrance.
 for (const x of [-20, -7, 7, 20]) {
   addBox(estate, x, 11, -59.2, 7, 9, 0.35, materials.window);
@@ -770,7 +770,7 @@ addBox(estate, 0, 5.8, -23, 14, 0.3, 1.2, materials.warmWindow);
 // Underground-inspired build lab entrance and visible workshop block.
 addBox(estate, 47, 5.75, -37, 25, 12, 24, materials.dark);
 addBox(estate, 47, 18, -37, 18, 1.2, 17, materials.cyan);
-addLabel("BUILD LAB", 47, 37, -37);
+addLabel("BUILD LAB", 47, 37, -900 - 37);
 
 makeCity("MANHATTAN", -265, -205, "dense");
 makeCity("HONG KONG", 265, -205, "harbor");
@@ -872,6 +872,12 @@ carrier.add(hull);
 addBox(carrier, 0, 0, 0, 330, 9, 112, materials.concrete);
 addBox(carrier, 0, 8, 0, 310, 2, 100, materials.dark);
 addBox(carrier, 0, 10, 0, 300, 1.2, 94, materials.road);
+// Suit-recharge station on the command carrier's starboard flight-deck apron.
+addBox(carrier, -78, 11.25, 34, 12, 0.45, 12, materials.dark);
+addBox(carrier, -78, 11.52, 34, 9, 0.18, 9, materials.cyan);
+addBox(carrier, -78, 11.7, 29, 2.4, 3.4, 1.4, materials.glass);
+addBox(carrier, -78, 13.6, 29, 3, 0.35, 1.7, materials.cyan);
+addLabel("SUIT RECHARGE", -78, 235, -390 + 34);
 addBox(carrier, 0, 11.2, -2, 260, 0.35, 2, materials.roadLine);
 // Forward flight-deck runway and landing circle.
 addBox(carrier, 0, 11.5, -26, 220, 0.25, 2, materials.roadLine);
@@ -1209,7 +1215,8 @@ let flightPowerState: "PRIMARY" | "AUXILIARY" | "OFF" = "PRIMARY";
 
 const rechargeStations = [
   { name: "AEGIS ESTATE", x: 25 * WORLD_SCALE, z: (-900 + 16) * WORLD_SCALE },
-  { name: "AEGIS TOWER", x: (-265 + 43) * WORLD_SCALE, z: (-205 + 36) * WORLD_SCALE }
+  { name: "AEGIS TOWER", x: (-265 + 43) * WORLD_SCALE, z: (-205 + 36) * WORLD_SCALE },
+  { name: "COMMAND CARRIER", x: -78 * WORLD_SCALE, z: (-390 + 34) * WORLD_SCALE }
 ];
 const interactionPrompt = document.querySelector<HTMLElement>("#interaction-prompt");
 let nearbyRechargeStation: string | null = null;
